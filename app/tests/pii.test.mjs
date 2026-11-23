@@ -46,7 +46,7 @@ test("people, email, phone, IBAN, card, address and birth date", () => {
   assert.deepEqual(kinds("ruf an: +49 170 1234567"), [["phone", "+49 170 1234567"]]);
   assert.deepEqual(kinds("IBAN DE89 3704 0044 0532 0130 00"), [["iban", "DE89 3704 0044 0532 0130 00"]]);
   assert.deepEqual(kinds("card 4111 1111 1111 1111"), [["card", "4111 1111 1111 1111"]]);
-  assert.deepEqual(kinds("Ich wohne in der Hauptstraße 5, 10115 Berlin"), [["address", "Hauptstraße 5, 10115 Berlin"]]);
+  assert.deepEqual(kinds("Ich wohne in der Hauptstraße 5, 10115 Berlin"), [["address", "Hauptstraße 5, 10115"]]);
   assert.deepEqual(kinds("ich bin geboren am 12.03.1985"), [["birthdate", "12.03.1985"]]);
   assert.deepEqual(kinds("born on March 12, 1985"), [["birthdate", "March 12, 1985"]]);
 });
@@ -82,4 +82,15 @@ test("placeholders are stable and the round trip puts the values back", () => {
   assert.equal(placeholderFor("Tom", "person", mapping).ph, "[PERSON_2]");
   // Placeholders made before (an employer, in an older palace) still read back.
   assert.equal(deanonymize("[EMPLOYER_1]", [{ ph: "[EMPLOYER_1]", value: "Telekom", kind: "employer" }]), "Telekom");
+});
+
+test("an address loses street, number and postcode, and keeps its city", () => {
+  const out = (t) => redact(t, detectPII(t), []).text;
+  assert.equal(out("Ich wohne in der Hauptstraße 5, 10115 Berlin"), "Ich wohne in der [ADDRESS_1] Berlin");
+  assert.equal(out("I live at 221 Baker Street, London"), "I live at [ADDRESS_1], London");
+  assert.equal(out("Vivo en Carrer de Mallorca 123, 08013 Barcelona"), "Vivo en [ADDRESS_1] Barcelona");
+  assert.equal(out("J'habite 12 rue de la Paix, 75002 Paris"), "J'habite [ADDRESS_1] Paris");
+  assert.equal(out("Abito in Via Roma 5, Milano"), "Abito in [ADDRESS_1], Milano");
+  assert.equal(out("Woon op Keizersgracht 123, 1015 Amsterdam"), "Woon op [ADDRESS_1] Amsterdam");
+  assert.deepEqual(kinds("Ich lebe in Barcelona"), [], "a city alone is not an address");
 });

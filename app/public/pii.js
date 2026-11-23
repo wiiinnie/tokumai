@@ -52,8 +52,16 @@ const EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?<![\w+.\/])(?:(?:\+|00)[1-9]\d{0,2}[\s\-/.]?(?:\(0\)\s?)?\d(?:[\s\-/]?\d){6,13}|0\d{2,4}(?:[\s\-/]?\d){5,11})(?![\w.])/g;
 const IBAN = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b/g;
 const CARD = /(?<!\d)(?:\d[ \-]?){12,18}\d(?!\d)/g;
-const ADDRESS_DE = /(?<![\p{L}])[A-ZÄÖÜ][\p{L}\-]*(?:straße|strasse|str\.|weg|platz|allee|gasse|ring|damm|ufer|chaussee|steig|pfad)\s+\d{1,4}\s?[a-zA-Z]?(?![\p{L}\d])(?:,?\s+\d{5}\s+[A-ZÄÖÜ][\p{L}\-]+)?/gu;
-const ADDRESS_EN = /\b\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Boulevard|Blvd|Drive|Dr|Court|Ct|Way|Place|Pl|Terrace|Close)\b\.?(?:,?\s+[A-Z][a-z]+(?:,\s*[A-Z]{2})?\s+\d{5})?/g;
+// A postal address, as far as it points at a door: street and number (and the postcode
+// beside them). The city is left out of the match on purpose — "[ADDRESS_1] Berlin"
+// keeps the weather and the train times working, and a city does not single anyone out.
+// German and Dutch style ("Hauptstraße 5", "Keizersgracht 123"), English ("12 Baker
+// Street"), Spanish, Catalan, French, Italian, Portuguese ("Carrer de Mallorca 123",
+// "12 rue de la Paix", "Via Roma 5").
+const ADDRESS_DE = /(?<![\p{L}])([A-ZÄÖÜ][\p{L}\-]*(?:straße|strasse|str\.|weg|platz|allee|gasse|ring|damm|ufer|chaussee|steig|pfad|straat|laan|gracht|plein|kade|dijk)\s+\d{1,4}\s?[a-zA-Z]?(?![\p{L}\d]))(,?\s+\d{4,5}(?=\s+[A-ZÄÖÜ]))?/gu;
+const ADDRESS_EN = /\b(\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Boulevard|Blvd|Drive|Dr|Court|Ct|Way|Place|Pl|Terrace|Close)\b\.?)/g;
+const ADDRESS_ROM = /(?<![\p{L}])((?:Carrer|Calle|C\/|Avenida|Avda\.|Avinguda|Av\.|Plaza|Plaça|Paseo|Passeig|Ronda|Travessera|Via|Viale|Piazza|Corso|Rua|Praça)\s+(?:(?:de|del|de la|de les|dels|d'|della|delle|dei|di|do|da|dos|das)\s+)?[\p{Lu}][\p{L}\-'’]*(?:\s+(?:de|del|la|i|y|e)?\s*[\p{Lu}][\p{L}\-'’]*){0,3},?\s+(?:n[ºo°.]\s*)?\d{1,4}[a-zA-Z]?(?![\p{L}\d]))(,?\s+\d{5}(?=\s+[\p{Lu}]))?/gu;
+const ADDRESS_FR = /(?<![\p{L}\d])(\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|avenue|av\.|boulevard|bd|place|chemin|allée|impasse|quai|route)\s+(?:(?:de la|de l'|des|du|de|d')\s*)?[\p{L}][\p{L}\-'’]*(?:\s+[\p{Lu}][\p{L}\-'’]*){0,3})(,?\s+\d{5}(?=\s+[\p{Lu}]))?/giu;
 
 function luhn(num) {
   let sum = 0, alt = false;
@@ -203,8 +211,9 @@ export function detectPII(text, opts = {}) {
     const digits = m[0].replace(/\D/g, "");
     if (digits.length >= 8 && digits.length <= 15 && !/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(m[0])) push("phone", m[0].trim(), m.index);
   }
-  for (const m of text.matchAll(ADDRESS_DE)) push("address", m[0], m.index);
-  for (const m of text.matchAll(ADDRESS_EN)) push("address", m[0], m.index);
+  for (const re of [ADDRESS_DE, ADDRESS_EN, ADDRESS_ROM, ADDRESS_FR]) {
+    for (const m of text.matchAll(re)) push("address", m[1] + (m[2] || ""), m.index);
+  }
   for (const f of triggered(text, BIRTH_TRIGGER, DATE_AT, "birthdate")) found.push(f);
   for (const f of triggered(text, PERSON_TRIGGER, PERSON_AT, "person")) found.push(f);
   for (const f of nationalIds(text)) found.push(f);
