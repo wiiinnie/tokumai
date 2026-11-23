@@ -11,8 +11,6 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Production builds, and whenever there is no devUrl: the bundled frontend. DO NOT REMOVE.
 custom-protocol = ["tauri/custom-protocol"]
-# The semantic privacy guard (GLiNER on ONNX Runtime) — heavy, off by default.
-smart-guard = ["dep:gline-rs", "dep:orp"]
 
 [build-dependencies]
 tauri-build = { version = "2.6.3", features = [] }
@@ -39,10 +37,6 @@ qrcode = "0.14"
 # The profile and the chat vault at rest: AES-256-GCM, key in the OS keychain.
 aes-gcm = "0.10"
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
-# The privacy guard reads a PDF's text layer on the device.
-pdf-extract = "0.9"
-gline-rs = { version = "1", optional = true }
-orp = { version = "1", optional = true }
 
 # --- Android: TLS through the system trust store ---
 # nym-http-api-client → reqwest verifies TLS with rustls-platform-verifier, which on Android
@@ -74,8 +68,6 @@ objc2-ui-kit = { version = "0.3", features = [
 ] }
 objc2-photos = { version = "0.3", features = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCreationRequest", "PHChangeRequest", "PhotosTypes", "block2", "PHObject", "PHAsset"] }
 
-# On-device OCR for the privacy guard (Apple Vision); elsewhere the page falls back to the
-# bundled Tesseract.
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = "0.6"
 # Face ID / Touch ID / the login password before the recovery phrase is shown (owner.rs on
@@ -83,8 +75,3 @@ objc2 = "0.6"
 block2 = "0.6"
 objc2-local-authentication = { version = "0.3", features = ["LAContext", "LAError"] }
 objc2-foundation = { version = "0.3", features = ["NSData", "NSString", "NSArray", "NSDictionary", "NSURL", "NSDate", "NSValue", "NSError", "NSObject"] }
-objc2-vision = { version = "0.3", features = ["VNRequest", "VNRecognizeTextRequest", "VNRequestHandler", "VNObservation", "VNTypes", "VNError", "alloc", "std", "objc2-image-io"] }
-objc2-image-io = { version = "0.3", features = ["CGImageProperties"] }
-objc2-core-graphics = { version = "0.3", features = ["CGDataProvider", "CGPDFDocument", "CGPDFPage", "CGContext", "CGColorSpace", "CGImage", "CGBitmapContext"] }
-objc2-core-foundation = { version = "0.3", features = ["CFCGTypes", "CFData"] }
-image = { version = "0.25", default-features = false, features = ["png"] }

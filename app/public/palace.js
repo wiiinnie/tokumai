@@ -85,7 +85,7 @@ Read the conversation and decide what to remember. Rules:
 - One fact per line, short, in the third person ("Prefers short answers"). Write in the language the user writes in.
 - Keep placeholders in square brackets such as [EMPLOYER_1] or [PERSON_1] exactly as they are.
 - File each fact under an existing file id from the index when one fits. Each fact goes into exactly one file, never two.
-- Files are broad. The usual ones: "About me" (name, age, where they live, family, what they own such as a car), "Work" (job, employer, role, colleagues), "Preferences" (how they like answers, tastes, likes and dislikes), "Health" (only what the user volunteers). A hobby, interest or project the user talks about in its own right gets a file of its own, named after it ("Aquariums", "Plant breeding", "House renovation"); a passing mention goes under "Preferences".
+- Files are small, one topic each, so that a question reads only what it needs: "Home" (where they live), "Family", "Car", "Work", "Health" (only what the user volunteers), "Answer style" (how they like answers), and one per hobby, interest or project ("Aquariums", "Plant breeding", "House renovation"). A weather question should need only "Home"; never put unrelated facts together in one file.
 - A new file needs a title (one or two words) and a short description of what it holds, both in English, whatever language the facts are in.
 - If the user corrects or withdraws a fact, use "update" (with "old": the old fact's words and "text": the new one) or "delete" (with "old").
 - If there is nothing worth remembering, return [].

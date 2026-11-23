@@ -134,14 +134,6 @@ export const Backend = {
   openExternal: (url) => invoke("open_external", { url }),
   shareText: () => Promise.reject(new Error("the share sheet is part of the phone app")),
 
-  // ---- the privacy guard's readers, on the device
-  ocr: (image) => invoke("ocr_scan", { image }),
-  pdfText: (image) => invoke("pdf_text", { image }),
-  pdfOcr: (image) => invoke("pdf_ocr", { image }),
-  pdfPages: (image) => invoke("pdf_pages", { image }),
-  smartAvailable: () => invoke("smart_available"),
-  smartDetect: (texts, labels) => invoke("smart_detect", { texts, labels }),
-
   // ---- chat
   // One answer per question, whole: the reply is fed out in slices so it reads like a
   // stream. onPhase("sent") fires when the question leaves; the answer arriving resolves

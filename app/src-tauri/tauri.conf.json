@@ -27,13 +27,13 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self' 'wasm-unsafe-eval'",
+        "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "style-src-attr": "'unsafe-inline'",
         "font-src": "'self'",
         "img-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost",
-        "worker-src": "'self' blob:",
+        "worker-src": "'self'",
         "object-src": "'none'",
         "base-uri": "'self'",
         "frame-src": "'none'"

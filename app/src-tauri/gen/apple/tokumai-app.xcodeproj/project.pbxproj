@@ -15,7 +15,6 @@
 		64EB7C43FAFDF5ED907DF856 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3CC4980D2AE3B0E058F01266 /* MetalKit.framework */; };
 		737561AC96B017379ADADA4C /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 02EC1930E5AA421732ECD5C5 /* WebKit.framework */; };
 		8604684B584E2B7C851D51A0 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F7D0D2D5E2952E15D9C2A83C /* Metal.framework */; };
-		B2D0B0872534387BCD342F60 /* Vision.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F9C815566B9FE0914482F968 /* Vision.framework */; };
 		B394FD4E71F101213EB68C97 /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40BB46D18D04E17966966ECC /* Voice.swift */; };
 		BB5F3BF1E2A7D2A91B0948C1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FE03EA758095C5F259B7CE42 /* Assets.xcassets */; };
 		C489F7A738C91D16CA3A0656 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8FD47D4248F1543809C2BD7A /* CoreGraphics.framework */; };
@@ -43,9 +42,7 @@
 		57AE51A4FBDDFC377F434147 /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
 		586A431F3ADC8A04DE382FB8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5AF861E8BA6A3AFD948C88F2 /* tokumai-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "tokumai-app_iOS.entitlements"; sourceTree = "<group>"; };
-		7D1C1166E99697A6C52A4E9B /* detect.rs */ = {isa = PBXFileReference; path = detect.rs; sourceTree = "<group>"; };
 		8AAFDB686C858C6AB93EEF2E /* vault.rs */ = {isa = PBXFileReference; path = vault.rs; sourceTree = "<group>"; };
-		8B7D493AC2B818CEA37791D3 /* ocr.rs */ = {isa = PBXFileReference; path = ocr.rs; sourceTree = "<group>"; };
 		8B9F81F9FA851D0061D66D34 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
 		8CD793F87F98AA5917FD9E89 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		8FD47D4248F1543809C2BD7A /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
@@ -61,7 +58,6 @@
 		EC7D2D5296432993878EBA7B /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED2FBCFBFA3EA203BBA3E577 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		F7D0D2D5E2952E15D9C2A83C /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
-		F9C815566B9FE0914482F968 /* Vision.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Vision.framework; path = System/Library/Frameworks/Vision.framework; sourceTree = SDKROOT; };
 		FB56BA9C4243A14EF38FBBBD /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		FE03EA758095C5F259B7CE42 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,7 +74,6 @@
 				E31789E6D65CC467517DF5E4 /* QuartzCore.framework in Frameworks */,
 				403EEAA0DB0617584C3A927B /* Security.framework in Frameworks */,
 				138DA9B88017FC6390407BFF /* SystemConfiguration.framework in Frameworks */,
-				B2D0B0872534387BCD342F60 /* Vision.framework in Frameworks */,
 				CF49BB94DB7B98C6514E3D47 /* CoreFoundation.framework in Frameworks */,
 				0DE2CB9FE7C8BE564B2013E2 /* UIKit.framework in Frameworks */,
 				737561AC96B017379ADADA4C /* WebKit.framework in Frameworks */,
@@ -92,13 +87,11 @@
 		184F4DDAAE3FF7E13AF714D9 /* src */ = {
 			isa = PBXGroup;
 			children = (
-				7D1C1166E99697A6C52A4E9B /* detect.rs */,
 				D0846225E8C7001D5AF25577 /* iap_ios.rs */,
 				E5BD13F1DECDB2930546F481 /* ios_native.rs */,
 				CF82CB202654629FDD2E0978 /* keystore.rs */,
 				BEC651B5AACAEF269119DC24 /* lib.rs */,
 				FB56BA9C4243A14EF38FBBBD /* main.rs */,
-				8B7D493AC2B818CEA37791D3 /* ocr.rs */,
 				D8F7F4E02B4196BBD8D4A81E /* owner.rs */,
 				143814C548890C9635D0C00C /* profile.rs */,
 				2A1F039B5A3E1E2804F52F5A /* target.rs */,
@@ -146,7 +139,6 @@
 				A7C0A6D2ED537D7471E44544 /* StoreKit.framework */,
 				8B9F81F9FA851D0061D66D34 /* SystemConfiguration.framework */,
 				9BAC6A7E86A0E9F80BB09B29 /* UIKit.framework */,
-				F9C815566B9FE0914482F968 /* Vision.framework */,
 				02EC1930E5AA421732ECD5C5 /* WebKit.framework */,
 			);
 			name = Frameworks;

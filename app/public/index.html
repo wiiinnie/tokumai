@@ -832,7 +832,7 @@
   /* category icon tints — fixed hues, mixed low over the surface so they read on light + dark themes */
   .ic.c-appear,.ic.c-key,.ic.c-buy{background:color-mix(in srgb,var(--signal) 22%,transparent);color:var(--signal)}
   .ic.c-net{background:color-mix(in srgb,var(--mix) 24%,transparent);color:var(--mix)}
-  .ic.c-guard,.ic.c-restore,.ic.c-pend{background:color-mix(in srgb,#6E9CC4 24%,transparent);color:#6E9CC4}
+  .ic.c-palace,.ic.c-restore,.ic.c-pend{background:color-mix(in srgb,#6E9CC4 24%,transparent);color:#6E9CC4}
   .ic.c-eff,.ic.c-migrate{background:color-mix(in srgb,#B08AD0 26%,transparent);color:#B08AD0}
   .ic.c-gen{background:color-mix(in srgb,var(--muted) 32%,transparent);color:var(--muted)}
   .ic.c-dev,.ic.c-danger{background:color-mix(in srgb,#C6683E 22%,transparent);color:#C6683E}
@@ -919,14 +919,6 @@
   .setrow .cpill{font-family:var(--mono);font-size:9px;letter-spacing:.03em;padding:2px 7px;border-radius:9px;
     color:var(--signal);border:1px solid color-mix(in srgb,var(--signal) 45%,transparent);background:color-mix(in srgb,var(--signal) 12%,transparent);white-space:nowrap}
   .setrow.on{border-color:color-mix(in srgb,var(--mix) 45%,var(--line));background:color-mix(in srgb,var(--mix) 8%,var(--surface-2))}
-  .glist{margin:10px 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-  .glist li{font-family:var(--mono);font-size:13px;color:var(--signal);border:1px solid color-mix(in srgb,var(--signal) 40%,var(--line));background:color-mix(in srgb,var(--signal) 8%,transparent);border-radius:8px;padding:8px 11px}
-  .glist li::before{content:"⚠ ";}
-  .gi-modal{max-width:min(1120px,95vw)!important;width:95vw;display:flex;flex-direction:column;max-height:92vh}
-  .gi-modal.gi-full{max-width:100vw!important;width:100vw;height:100vh;max-height:100vh;border-radius:0}
-  .gi-modal .mb{flex:1 1 auto;min-height:0}
-  .gi-tool{padding:5px 10px;font-family:var(--mono);font-size:12px;min-width:34px}
-  #guardImgCanvas{cursor:crosshair}
   .tier{font-family:var(--body);font-weight:600;font-size:14px;padding:12px 20px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--bone);transition:border-color .15s,background .15s}
   .tier:hover{border-color:var(--mix)}
   .tier.sel{border-color:var(--mix);background:color-mix(in srgb,var(--mix) 14%,var(--surface-2))}
@@ -1023,7 +1015,6 @@
       border-left:none;border-right:none;border-bottom:none;
       padding-bottom:env(safe-area-inset-bottom,0px)}
     .modal .mf .btn{min-height:44px}
-    .gi-modal{max-width:100%!important;width:100%}
     .dropz{display:none!important} /* no drag&drop on touch */
     /* composer footer: keep export + live cost, drop the static note */
     .composer .foot .l span{display:none}
@@ -1429,8 +1420,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       <div class="mland">
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="appearance" data-title="Appearance"><span class="ic c-appear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span><span class="tx"><b>Appearance</b><small>Theme for the whole app</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="net" data-title="Network &amp; Privacy"><span class="ic c-net"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg></span><span class="tx"><b>Network &amp; Privacy</b><small>Speed, battery, cover traffic</small></span><span class="chev">›</span></div>
-        <div class="catrow" data-click="openPalace"><span class="ic c-guard"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg></span><span class="tx"><b>Memory Palace</b><small>Encrypted memory, personal-info check</small></span><span class="chev">›</span></div>
-        <div class="catrow" data-click="navPage" data-click-pass="this" data-page="guard" data-title="Data Guard"><span class="ic c-guard"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span class="tx"><b>Data Guard</b><small>On-device sensitive-data checks</small></span><span class="chev">›</span></div>
+        <div class="catrow" data-click="openPalace"><span class="ic c-palace"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg></span><span class="tx"><b>Memory Palace</b><small>Encrypted memory, personal-info check</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="eff" data-title="Efficiency"><span class="ic c-eff"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.5 15.5M20 20L8.5 8.5"></path></svg></span><span class="tx"><b>Efficiency</b><small>Trim tokens, save credit</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="general" data-title="General"><span class="ic c-gen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></span><span class="tx"><b>General</b><small>Typing, tutorial</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="about" data-title="About"><span class="ic c-net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"></circle></svg></span><span class="tx"><b>About</b><small>Version, who runs this, support</small></span><span class="chev">›</span></div>
@@ -1469,8 +1459,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         <b>Nym</b> — the mixnet that carries every message here, and the Coconut credentials that let credit
         be spent without naming an account.<br>
         <b>Google</b> and <b>OpenAI</b> — the models that answer. They see the question, never you.<br>
-        <b>Tauri</b>, <b>Rust</b> and <b>Tesseract</b> — the app, the enclave, and the on-device OCR that lets the
-        Data Guard read an attachment without it leaving your machine.
+        <b>Tauri</b> and <b>Rust</b> — the app and the enclave.
       </p>
 
       </div>
@@ -1552,13 +1541,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       <label class="setrow"><input type="checkbox" id="prReq"><span><b>Request de-fluffing</b><small>Strip leading/trailing filler (“could you please…”, “thanks!”) from your prompt. Meaning is preserved.</small></span></label>
 
       </div>
-      <div class="mpage" data-page="guard">
-      <p class="pagelead">Warns you before you send something that looks sensitive — a card number, IBAN, password, or your recovery phrase. Runs <b>100% on this device</b>: nothing is ever sent, logged, or stored, and it only warns — you always decide.</p>
-      <label class="setrow"><input type="checkbox" id="grEnabled"><span><b>Enable the guard</b><small>Master switch for the checks below.</small></span></label>
-      <label class="setrow"><input type="checkbox" id="grText"><span><b>Scan my messages</b><small>Check the prompt for sensitive data before it leaves the device.</small></span></label>
-      <label class="setrow"><input type="checkbox" id="grImages"><span><b>Scan attachments (images, PDFs, text)</b><small>On-device: OCR images, read a PDF's text (and OCR scanned pages), and read text files — warn if they contain sensitive data. No network.</small></span></label>
-
-      </div>
       <div class="mpage" data-page="dev">
       <p class="pagelead" id="devSectionNote">Diagnostics for testing. Hidden in release builds.</p>
       <div class="setrow" id="hideDevRow" data-click="hideDev" style="cursor:pointer"><span><b>Hide this section</b><small>Takes the Developer row out of the settings list again. Seven taps on the version line bring it back.</small></span><span class="chev">›</span></div>
@@ -1602,39 +1584,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         <button class="btn primary" id="tutNextBtn" data-click="tutNext">Next</button>
       </div>
     </div>
-  </div>
-</div>
-
-<div class="scrim" id="guardScrim" data-click="__backdrop__" data-close="closeGuardModal">
-  <div class="modal">
-    <div class="mh"><span class="ttl">⚠ <b>Sensitive data?</b></span><span class="x" data-click="closeGuardModal">✕</span></div>
-    <div class="mb" id="guardBody"></div>
-    <div class="mf"><button class="btn" id="guardCancel" data-click="closeGuardModal">Cancel</button><button class="btn primary" id="guardConfirm" data-click="confirmGuard">Send anyway</button></div>
-  </div>
-</div>
-
-<div class="scrim" id="guardImgScrim" data-click="__backdrop__" data-close="closeGuardImg">
-  <div class="modal gi-modal" id="guardImgModal">
-    <div class="mh">
-      <span class="ttl">⚠ <b id="guardImgTitle">Sensitive attachment</b></span>
-      <span style="display:flex;gap:8px;align-items:center;margin-left:auto">
-        <button class="btn gi-tool" data-click="giZoom" data-args="-1" title="Zoom out">−</button>
-        <button class="btn gi-tool" id="giZoomLbl" data-click="giZoomReset" title="Reset zoom">100%</button>
-        <button class="btn gi-tool" data-click="giZoom" data-args="1" title="Zoom in">+</button>
-        <button class="btn gi-tool" id="giFullBtn" data-click="giToggleFull" title="Fullscreen">⤢</button>
-        <span class="x" data-click="closeGuardImg" style="margin-left:4px">✕</span>
-      </span>
-    </div>
-    <div class="mb" style="padding:0;display:flex;flex-direction:column;min-height:0">
-      <div id="guardImgScroll" style="overflow:auto;flex:1 1 auto;min-height:0;background:#0c0b0a;text-align:center;padding:14px">
-        <div id="guardImgWrap" style="position:relative;display:inline-block;line-height:0">
-          <img id="guardImg" style="display:block">
-          <canvas id="guardImgCanvas" style="position:absolute;left:0;top:0;touch-action:none"></canvas>
-        </div>
-      </div>
-      <p class="hint" id="guardImgHint" style="padding:9px 16px 0;margin:0"></p>
-    </div>
-    <div class="mf" id="guardImgFoot" style="justify-content:space-between"></div>
   </div>
 </div>
 
@@ -1786,9 +1735,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   import { formatToku, formatTokens, billingNotes, billingDetail } from "./billing.js";
   import { pruneMessages, PRUNE_DEFAULTS } from "./prune.js";
   import { buildIndex, toolResult, pendingTurns, worthExtracting, extractionMessages, parseExtraction, groupDiff, inverseOps, ago as palAgo, PALACE_DEFAULTS, MAX_READS } from "./palace.js";
-  import { detectPII, redact as piiRedact, anonymizeKnown, anonymizeAll, deanonymize, PII_DEFAULTS } from "./pii.js";
+  import { detectPII, redact as piiRedact, anonymizeKnown, deanonymize, PII_DEFAULTS } from "./pii.js";
   import { t } from "./i18n.js";
-  import { scanText, GUARD_DEFAULTS } from "./guard.js";
 
   // --- app state (mirrors what the backend reports; the backend is the truth) ---
   let models = [];                       // [{model,vendor,kind,trainsOnInput,rate}]
@@ -1805,7 +1753,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   let consentVersion = "";
   let server = null;                     // the enclave's Nym address
   let busy = false;
-  let scanning = false;         // true while an attachment is being guard-scanned → send is locked
   let pendingFile = null;                // { mimeType, size, name, bytes:Uint8Array, isImage, thumb?, url? } | null
   let vaultOk = false;                   // did the encrypted local store come up?
   let sessions = [];                     // sidebar metadata from Vault.list()
@@ -3689,7 +3636,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function updateSendEnabled(){
     renderEditPill();
     const stripFailed = !!(pendingFile && pendingFile.metaState && pendingFile.metaState.ok === false);
-    $("send").disabled = busy || scanning || stripFailed || ($("input").value.trim()==="" && !pendingFile);
+    $("send").disabled = busy || stripFailed || ($("input").value.trim()==="" && !pendingFile);
   }
   function autogrow(el){ el.style.height="auto"; el.style.height=Math.min(150,el.scrollHeight)+"px"; updateSendEnabled(); }
   function onKey(e){ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendMsg(); } }
@@ -3826,8 +3773,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     try{
       const isImage=/^image\//.test(f.type);
       let bytes, mimeType=f.type, thumb=null, url=null, metaState=null;
-      // CHECK 1 — strip metadata BEFORE anything else, so the cleaned bytes are what upload,
-      // thumbnail and the content scan all use. No metadata ever leaves the device.
+      // Strip metadata BEFORE anything else, so the cleaned bytes are what upload and
+      // thumbnail use. No metadata ever leaves the device.
       if(isImage){
         try{ const clean=await stripImageMeta(f); bytes=clean.bytes; mimeType=clean.mimeType; metaState={ok:true,label:"EXIF/GPS metadata removed"}; }
         catch(_){
@@ -3846,48 +3793,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         metaState={ok:true,label:"no embedded metadata"};
       }
       if(pendingFile&&pendingFile.url) URL.revokeObjectURL(pendingFile.url);
-      pendingFile={ mimeType, size:bytes.length, name:f.name, bytes, isImage, thumb, url, metaState, scan:null };
+      pendingFile={ mimeType, size:bytes.length, name:f.name, bytes, isImage, thumb, url, metaState };
       renderAttach(); updateSendEnabled(); $("input").focus();
-      // CHECK 2 — read the content ON-DEVICE (OCR + guard) and flag private data. The
-      // result shows in the attachment chip; a "found" flag opens the redaction menu on click.
-      const g=getGuardOpts();
-      if(!(g.enabled && g.scanImages)){
-        pendingFile.scan={ state:"off" }; renderAttach();
-      } else {
-        const captured=pendingFile; const myGen=++scanGen;
-        const cancelled=()=>scanGen!==myGen || pendingFile!==captured;   // removed/replaced → abort
-        captured.scan={ state:"scanning" }; renderAttach();
-        scanning=true; updateSendEnabled();          // lock send until the scan finishes
-        let res;
-        try{
-          res=await Promise.race([
-            scanFileForSensitive(captured, cancelled),
-            new Promise(r=>setTimeout(()=>r({findings:[],chars:0,ok:false,engine:"timeout"}), 30000)),
-          ]);
-        }catch(_){ res={findings:[],chars:0,ok:false,engine:"none"}; }
-        if(!cancelled()){
-          if(res.findings.length && res.page){
-            // PDF: the redaction menu shows the flagged page boxed; approving swaps the PDF
-            // for the redacted page PNG (which is metadata-free anyway).
-            captured.scan={ state:"found", n:res.findings.length, open:()=> showGuardImage(captured, res.page.boxes, res.findings, {
-              imgUrl: res.page.png, title:`Sensitive PDF · page ${res.page.index}/${res.page.total}`,
-              replace:(redacted)=>{ if(pendingFile===captured){ if(pendingFile.url) URL.revokeObjectURL(pendingFile.url); redacted.metaState=captured.metaState; redacted.scan={state:"clean",chars:0,redacted:true}; pendingFile=redacted; renderAttach(); } },
-            }) };
-          } else if(res.findings.length && res.boxes && res.boxes.length){
-            captured.scan={ state:"found", n:res.findings.length, open:()=> showGuardImage(captured, res.boxes, res.findings) };
-          } else if(res.findings.length){
-            captured.scan={ state:"found", n:res.findings.length, open:()=> showGuard(res.findings, {
-              intro:"This file appears to contain sensitive data:", confirmLabel:"Keep it", cancelLabel:"Remove file",
-              onConfirm:()=>{}, onCancel:()=>{ if(pendingFile===captured) clearImage(); },
-            }) };
-          } else if(res.engine==="timeout"){ captured.scan={ state:"timeout" }; }
-          else if(!res.ok){ captured.scan={ state:"unavailable", error:String(res.error||"unknown").slice(0,80) }; }
-          else { captured.scan={ state:"clean", chars:res.chars }; }
-          renderAttach();
-        }
-        if(scanGen===myGen){ scanning=false; updateSendEnabled(); }
-      }
-    }catch(e){ scanning=false; updateSendEnabled(); setStatus("could not read file: "+((e&&e.message)||e)); }
+    }catch(e){ setStatus("could not read file: "+((e&&e.message)||e)); }
   }
   // iOS/WKWebView leaves a file <input> "stuck" after the picker is CANCELLED and won't
   // reopen it. Replacing the node clears the stuck state but a freshly-inserted file input
@@ -3914,9 +3822,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const file=Array.prototype.find.call(files, x=>ACCEPT_RE.test(x.type||""))||files[0];
     if(file) attachFile(file); else setStatus("drop a picture or a PDF");
   }
-  function clearImage(){ scanGen++; scanning=false; if(pendingFile&&pendingFile.url) URL.revokeObjectURL(pendingFile.url); pendingFile=null; renderAttach(); updateSendEnabled(); if(/scann|redact|blacked out|kept original|private data/i.test($("price")?.textContent||"")) setStatus("ready"); }
-  // Re-open the redaction menu for a flagged attachment (from the chip's "review & redact").
-  function reopenGuard(){ if(pendingFile&&pendingFile.scan&&pendingFile.scan.open) pendingFile.scan.open(); }
+  function clearImage(){ if(pendingFile&&pendingFile.url) URL.revokeObjectURL(pendingFile.url); pendingFile=null; renderAttach(); updateSendEnabled(); }
   function renderAttach(prog){
     const row=$("attachRow");
     if(!pendingFile){ row.style.display="none"; row.innerHTML=""; return; }
@@ -3925,19 +3831,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     let sub;
     if(prog){ sub = `<span class="sub">uploading over the mixnet · ${Math.round(prog.pct*100)}% · ${prog.kbps.toFixed(0)} KB/s</span><div class="pbar"><i style="width:${(prog.pct*100).toFixed(1)}%"></i></div>`; }
     else {
-      // Two on-device checks, both shown: (1) metadata strip, (2) private-content scan.
+      // The on-device metadata strip, shown.
       const chks=[];
       const ms=pendingFile.metaState;
       if(ms) chks.push(`<span class="chk ${ms.ok?'ok':'warn'}">${ms.ok?'🧹':'⚠'} ${esc(ms.label)}</span>`);
-      const sc=pendingFile.scan;
-      if(sc){
-        if(sc.state==="scanning") chks.push(`<span class="chk pend">🔍 scanning for private data…</span>`);
-        else if(sc.state==="clean") chks.push(`<span class="chk ok">🔍 no private data found${sc.redacted?" · redacted":""} ✓</span>`);
-        else if(sc.state==="found") chks.push(`<button class="chk warn asbtn" data-click="reopenGuard">⚠ private data found (${sc.n}) — review &amp; redact ›</button>`);
-        else if(sc.state==="off") chks.push(`<span class="chk pend">🔍 content scan off — enable in Settings</span>`);
-        else if(sc.state==="timeout") chks.push(`<span class="chk warn">🔍 content scan timed out</span>`);
-        else if(sc.state==="unavailable") chks.push(`<span class="chk warn">🔍 content scan unavailable</span>`);
-      }
       const hint = !isVisionModel()
         ? `<span class="sub warn">${sz} — this model can’t read files; pick one that can (e.g. Gemini) above</span>`
         : `<span class="sub">${sz} · add a note, then send</span>`;
@@ -3979,7 +3876,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const prev=messages[mi-1]; if(!prev || prev.role!=='you' || !(prev.text||"").trim()) return;
     const text=prev.text.trim();
     messages.splice(mi-1, 2); renderThread();
-    guardBypass=true; sendMsg({ text, retry:true });
+    sendMsg({ text, retry:true });
   }
   // Resend the question above this answer as a FRESH request with the currently
   // selected model (the answer was empty/declined; the user likely switched models).
@@ -3988,7 +3885,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const prev=messages[mi-1]; if(!prev || prev.role!=='you' || !(prev.text||"").trim()) return;
     const text=prev.text.trim();
     messages.splice(mi-1, 2); renderThread();
-    guardBypass=true; sendMsg({ text, fresh:true });
+    sendMsg({ text, fresh:true });
   }
   function retryMsg(mi){
     const m=messages[mi]; if(!m || m.role!=='err' || !m.retry) return;
@@ -3997,7 +3894,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(mi>0 && messages[mi-1] && messages[mi-1].role==='you'){ from=mi-1; count=2; }
     messages.splice(from, count);
     renderThread();
-    if(text){ guardBypass=true; sendMsg({ text, retry:true }); }   // already scanned; reuse the counter server-side
+    if(text){ sendMsg({ text, retry:true }); }   // reuse the counter server-side
     else setStatus("nothing to retry");
   }
   // ---------- live-data nudge ----------
@@ -4040,7 +3937,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const replay = isRetry && !(override && override.fresh);
     const text = isRetry ? override.text.trim() : el.value.trim();
     if(busy||!currentModel) return;
-    if(scanning){ setStatus("scanning attachment on-device — one moment…"); return; }   // don't send until the guard scan finishes
     if(!text && !pendingFile) return;
     // Live-data nudge: feature off + a time-sensitive-looking prompt on a Gemini text model.
     if(!isRetry && !liveNudgeBypass && !liveDataOn() && text && modelSupportsLive() && looksTimeSensitive(text)){
@@ -4051,35 +3947,21 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!ensureTermsForCurrent()){ sendAfterTerms = { override }; setStatus("accept the provider's terms — your message sends right after"); return; }
     if(!account){ openAccount(); return; }             // must have an account to spend
     if(pendingFile && !isVisionModel()){ setStatus("this model can’t read files — pick one that can (e.g. Gemini)"); renderAttach(); return; }
-    // Privacy guard — local scan of the prompt before it leaves the device.
-    if(!guardBypass && text){
-      const g=getGuardOpts();
-      if(g.enabled && g.scanText){
-        let findings=scanText(text);
-        const smart=await smartScanBatch([text]);        // + open-class entities (names, addresses…)
-        if(smart && smart[0]){ const seen=new Set(findings.map(f=>f.type)); smart[0].forEach(x=>{ if(!seen.has(x.type)){ seen.add(x.type); findings.push(x); } }); }
-        // What the personal-info check (§7) handles — and can anonymise instead of only
-        // warning — is left to it, so nobody is asked twice about one email address.
-        if(piiOpts().mode!=="off"){ const PII_HANDLES=new Set(["email","phone","iban","card","name","dob","address"]); findings=findings.filter(f=>!PII_HANDLES.has(f.type)); }
-        if(findings.length){
-          showGuard(findings, { intro:"This message looks like it contains sensitive data:", confirmLabel:"Send anyway", cancelLabel:"Let me edit", onConfirm:()=>{ guardBypass=true; sendMsg(); } });
-          return;
-        }
-      }
-    }
-    guardBypass=false;
     if(!current){ current=newSession(); messages=current.messages; }
-    // The personal-information assistant (§7), on this device, after the guard: an
-    // employer, a name, an address… → [EMPLOYER_1], [PERSON_1] instead, if the person
-    // wants. Values chosen before are replaced without asking again.
+    // The personal-information check, on this device. It speaks only while the Memory
+    // Palace is on for this chat — then what is typed may be kept and read back into
+    // later chats: a real name, an address, an ID, card or account number, a recovery
+    // phrase → a placeholder instead, if the person wants. Values anonymised before are
+    // replaced without asking again. With the palace off it stays quiet: what is typed
+    // into one chat is the person's own business (2026-11-23).
     const piiMode = piiOpts().mode;
     let sentText = text, piiAdded = [];
     if(piiMode!=="off" && text){
       const map = palMapping(current);
       sentText = anonymizeKnown(text, map);
-      const findings = detectPII(sentText, { ignore: piiOpts().ignore });
+      const findings = palActiveFor(current) ? detectPII(sentText, { ignore: piiOpts().ignore }) : [];
       if(findings.length && piiMode==="ask" && !piiChoice){
-        showPii(findings, (choice)=>{ piiChoice=choice; guardBypass=true; sendMsg(override); });
+        showPii(findings, (choice)=>{ piiChoice=choice; sendMsg(override); });
         return;
       }
       if(findings.length && (piiMode==="always" || piiChoice==="anon")){
@@ -4350,13 +4232,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     catch(_){ return { ...PRUNE_DEFAULTS }; }
   }
   function savePruneOpts(o){ try{ localStorage.setItem(PRUNE_KEY, JSON.stringify(o)); }catch(_){} }
-  // Privacy guard settings — also local-only.
-  const GUARD_KEY = "scrai.guard";
-  function getGuardOpts(){
-    try{ return { ...GUARD_DEFAULTS, ...(JSON.parse(localStorage.getItem(GUARD_KEY) || "{}")) }; }
-    catch(_){ return { ...GUARD_DEFAULTS }; }
-  }
-  function saveGuardOpts(o){ try{ localStorage.setItem(GUARD_KEY, JSON.stringify(o)); }catch(_){} }
+  // The Data Guard is gone (2026-11); its settings leave with it.
+  try{ localStorage.removeItem("scrai.guard"); }catch(_){}
   // Appearance theme — applied on <html data-theme>, persisted locally.
   function applyTheme(t){
     if(!["A","F"].includes(t)) t="A";
@@ -4468,15 +4345,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     $("prTopic").checked = !!o.topicShift;
     $("prWhite").checked = !!o.whitespace;
     $("prReq").checked   = !!o.requestTrim;
-    const g = getGuardOpts();
-    $("grEnabled").checked = !!g.enabled;
-    $("grText").checked    = !!g.scanText;
-    $("grImages").checked  = !!g.scanImages;
     $("devCostChk").checked = devCost;
     $("setStatus").textContent = "";
     ["prCtx","prTopic","prWhite","prReq"].forEach(id=>{ $(id).onchange = persistSettings; });
     syncRowTint();
-    ["grEnabled","grText","grImages"].forEach(id=>{ $(id).onchange = persistGuard; });
     $("devCostChk").onchange = ()=>{
       devCost = $("devCostChk").checked;
       try{ localStorage.setItem("scrai_devcost", devCost?"1":"0"); }catch(_){}
@@ -4509,7 +4381,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // that "the update does not work" can actually reach us.
   // ---------------------------------------------------------------------------
   let supCategory = "technical";
-  let supImage = null;          // { bytes, mimeType, url, thumb } — the composer's shape, so the guard can chew on it
+  let supImage = null;          // { bytes, mimeType, url, thumb } — the composer's shape
   let supThreadsCache = [];
   let supOpenId = null;
   let supGateWasOpen = false;
@@ -4575,7 +4447,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     try{
       // Metadata FIRST, exactly as the composer does it: a canvas re-encode holds pixels
       // and nothing else, so EXIF/GPS/camera/time are gone and HEIC becomes JPEG. This
-      // does not depend on the guard and never will — it costs nothing.
+      // costs nothing.
       let bytes, mimeType = f.type, note = "";
       try{ const clean = await stripImageMeta(f); bytes = clean.bytes; mimeType = clean.mimeType; note = "metadata removed"; }
       catch(_){ bytes = new Uint8Array(await f.arrayBuffer()); note = "metadata could NOT be removed"; }
@@ -4583,29 +4455,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       if(supImage && supImage.url) URL.revokeObjectURL(supImage.url);
       supImage = { bytes, mimeType, url, thumb: await makeThumb(url, 640), name: f.name };
       renderSupShot(note);
-      // The guard, ONLY if the user has it on for everything else. It may be sold
-      // separately and may not ship at all, so support never forces it and never
-      // advertises it — a report is written on a bad day.
-      const g = getGuardOpts();
-      if(g && g.enabled && g.scanImages && typeof scanFileForSensitive === "function"){
-        $("supStatus").textContent = "checking the picture on this device…";
-        let res;
-        try{ res = await scanFileForSensitive(supImage, () => supImage === null); }
-        catch(_){ res = { findings:[] }; }
-        if(supImage && res && res.findings && res.findings.length){
-          renderSupShot(note + " · found " + res.findings.length);
-          if(res.boxes && res.boxes.length){
-            showGuardImage(supImage, res.boxes, res.findings, {
-              title: "Before you send this",
-              replace: (redacted) => { supImage = redacted; renderSupShot("metadata removed · blurred"); },
-            });
-          } else {
-            showGuard(res.findings, { intro:"This picture appears to contain sensitive data:",
-              confirmLabel:"Send it anyway", cancelLabel:"Remove it",
-              onConfirm:()=>{}, onCancel:()=> supShotClear() });
-          }
-        } else if(supImage){ renderSupShot(note + " · scanned, nothing found"); }
-      }
       $("supStatus").textContent = "";
     }catch(e){ $("supStatus").textContent = "could not read the picture: " + ((e&&e.message)||e); }
   }
@@ -4715,10 +4564,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const mem = o.ctxPairs>=999 ? "full history" : ("last "+o.ctxPairs+" exchanges");
     $("setStatus").textContent = "Saved — sending "+mem+" as context, from your next message.";
   }
-  function persistGuard(){
-    saveGuardOpts({ enabled:$("grEnabled").checked, scanText:$("grText").checked, scanImages:$("grImages").checked });
-    $("setStatus").textContent = $("grEnabled").checked ? "Saved." : "Privacy guard disabled.";
-  }
   // Composer autocorrect/predictive text — on by default (the iOS & Mac norm). The
   // recovery-phrase and server-address fields keep their own hard autocorrect="off".
   function inputAssistOn(){ try{ return localStorage.getItem("scrai.inputAssist")!=="0"; }catch(_){ return true; } }
@@ -4827,440 +4672,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     let i=3;
     try{ const v=parseInt(localStorage.getItem("scrai.dev.dlsize"),10); if(v>=0&&v<DL_STEPS.length) i=v; }catch(_){}
     return { maxDim: DL_STEPS[i][0], q: DL_STEPS[i][1], step:i };
-  }
-
-  // ---------- privacy guard (local-only nag) ----------
-  let guardBypass = false;      // set true when the user confirmed "send/attach anyway"
-  let guardOnConfirm = null, guardOnCancel = null;
-  let scanGen = 0;              // bumped whenever the attachment changes → cancels any in-flight scan
-  function showGuard(findings, opts){
-    const list = findings.map(f=>`<li>${esc(f.label)}</li>`).join("");
-    // nosemgrep: scrai-taint-untrusted-to-html -- reviewed 2026-08-28: intro and every list item are esc()-wrapped (items inside .map())
-    $("guardBody").innerHTML = `<p>${esc(opts.intro)}</p><ul class="glist">${list}</ul>`+
-      `<p class="hint">This check ran entirely on your device — nothing was sent, logged, or stored. You decide.</p>`;
-    $("guardConfirm").textContent = opts.confirmLabel;
-    $("guardCancel").textContent  = opts.cancelLabel;
-    guardOnConfirm = opts.onConfirm || null;
-    guardOnCancel  = opts.onCancel || null;
-    openScrim("guardScrim");
-  }
-  function confirmGuard(){ const cb=guardOnConfirm; guardOnConfirm=null; guardOnCancel=null; $("guardScrim").classList.remove("open"); if(cb) cb(); }
-  function closeGuardModal(){ const cb=guardOnCancel; guardOnConfirm=null; guardOnCancel=null; $("guardScrim").classList.remove("open"); if(cb) cb(); }
-
-  // ---------- image/PDF-page review: highlight, edit boxes, redact (blackout) --
-  // giFile: the attachment. giBoxes: auto-detected (red, removable). giManual:
-  // user-drawn (black, removable). giMode: "edit" | "preview". For a scanned PDF
-  // page, giReplace holds how to swap the attachment after approval.
-  let giFile=null, giBoxes=[], giManual=[], giMode="edit", giZoomLevel=1, giBaseW=0;
-  let giOrigSrc="", giRedactCanvas=null, giReplace=null, giFindings=[];
-  const GI_PAD=0.006;
-  function showGuardImage(file, boxes, findings, opts){
-    opts=opts||{};
-    giFile=file; giBoxes=(boxes||[]).map(b=>({...b})); giManual=[]; giMode="edit"; giZoomLevel=1; giBaseW=0;
-    giFindings=findings||[]; giReplace=opts.replace||null;
-    $("guardImgTitle").textContent = opts.title || "Sensitive image";
-    giOrigSrc = opts.imgUrl || file.url || URL.createObjectURL(new Blob([file.bytes],{type:file.mimeType}));
-    const img=$("guardImg");
-    img.onload=giOnImgLoad;
-    img.src=giOrigSrc;
-    setupGiBrush();
-    renderGiFoot();
-    openScrim("guardImgScrim");
-  }
-  function giOnImgLoad(){
-    const img=$("guardImg");
-    if(!giBaseW){ const maxW=($("guardImgScroll").clientWidth||900)-30; giBaseW=Math.min(img.naturalWidth||maxW, maxW); }
-    applyZoom();
-  }
-  function applyZoom(){
-    const img=$("guardImg"), c=$("guardImgCanvas");
-    if(!img.naturalWidth){ return; }
-    const w=Math.round(giBaseW*giZoomLevel), h=Math.round(w*(img.naturalHeight/img.naturalWidth));
-    img.style.width=w+"px"; img.style.height=h+"px";
-    c.width=w; c.height=h; c.style.width=w+"px"; c.style.height=h+"px";
-    $("giZoomLbl").textContent=Math.round(giZoomLevel*100)+"%";
-    if(giMode==="edit") drawGiOverlay(); else clearGiOverlay();
-  }
-  function giZoom(d){ giZoomLevel=Math.min(5, Math.max(0.4, giZoomLevel + d*0.25)); applyZoom(); }
-  function giZoomReset(){ giZoomLevel=1; applyZoom(); }
-  function giToggleFull(){ const m=$("guardImgModal"); m.classList.toggle("gi-full"); giBaseW=0; setTimeout(()=>{ giOnImgLoad(); },30); }
-  function clearGiOverlay(){ const c=$("guardImgCanvas"); if(c) c.getContext("2d").clearRect(0,0,c.width,c.height); }
-  function drawGiOverlay(temp){
-    if(giMode!=="edit") return; const c=$("guardImgCanvas"); if(!c) return; const x=c.getContext("2d"); x.clearRect(0,0,c.width,c.height);
-    const box=(b,fill,stroke)=>{ const X=(b.x-GI_PAD)*c.width, Y=(b.y-GI_PAD)*c.height, W=(b.w+2*GI_PAD)*c.width, H=(b.h+2*GI_PAD)*c.height; x.fillStyle=fill; x.fillRect(X,Y,W,H); x.strokeStyle=stroke; x.lineWidth=2; x.strokeRect(X,Y,W,H); };
-    giBoxes.forEach(b=>box(b,"rgba(220,60,50,.28)","rgba(220,60,50,.95)"));
-    giManual.forEach(b=>box(b,"rgba(15,15,15,.62)","rgba(160,160,160,.9)"));
-    if(temp) box(temp,"rgba(15,15,15,.5)","rgba(160,160,160,.8)");
-  }
-  function hitBox(list,p){ for(let i=list.length-1;i>=0;i--){ const b=list[i]; if(p.x>=b.x-GI_PAD&&p.x<=b.x+b.w+GI_PAD&&p.y>=b.y-GI_PAD&&p.y<=b.y+b.h+GI_PAD) return i; } return -1; }
-  function setupGiBrush(){
-    const c=$("guardImgCanvas"); if(!c) return; let drawing=false, a=null, b=null, moved=0;
-    const pos=(e)=>{ const r=c.getBoundingClientRect(); return { x:Math.min(1,Math.max(0,(e.clientX-r.left)/c.width)), y:Math.min(1,Math.max(0,(e.clientY-r.top)/c.height)) }; };
-    c.onpointerdown=(e)=>{ if(giMode!=="edit")return; drawing=true; a=b=pos(e); moved=0; try{c.setPointerCapture(e.pointerId);}catch(_){} };
-    c.onpointermove=(e)=>{ if(!drawing) return; b=pos(e); moved=Math.max(moved,Math.abs(b.x-a.x)+Math.abs(b.y-a.y)); drawGiOverlay({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}); };
-    c.onpointerup=()=>{ if(!drawing) return; drawing=false;
-      if(moved<0.02){ // a tap → remove a box under the cursor (manual first, then auto)
-        let i=hitBox(giManual,a); if(i>=0){ giManual.splice(i,1); } else { i=hitBox(giBoxes,a); if(i>=0) giBoxes.splice(i,1); }
-      }else{ const w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y); if(w>0.008&&h>0.008) giManual.push({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w,h}); }
-      drawGiOverlay();
-    };
-  }
-  function buildRedactCanvas(){
-    const img=$("guardImg");
-    const c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight;
-    const x=c.getContext("2d"); x.drawImage(img,0,0,c.width,c.height);
-    x.fillStyle="#000";
-    [...giBoxes,...giManual].forEach(b=>{ x.fillRect((b.x-GI_PAD)*c.width,(b.y-GI_PAD)*c.height,(b.w+2*GI_PAD)*c.width,(b.h+2*GI_PAD)*c.height); });
-    return c;
-  }
-  function giProcess(){
-    if(giMode!=="edit") return;
-    if(!giBoxes.length && !giManual.length){ setStatus("nothing marked to black out"); return; }
-    giRedactCanvas=buildRedactCanvas();
-    clearGiOverlay();
-    $("guardImg").src=giRedactCanvas.toDataURL("image/png");   // giOnImgLoad re-applies zoom
-    giMode="preview"; renderGiFoot();
-  }
-  function giBack(){ giMode="edit"; $("guardImg").src=giOrigSrc; renderGiFoot(); }
-  async function giApprove(){
-    if(!giRedactCanvas){ return; }
-    const captured=giFile, n=giBoxes.length+giManual.length;
-    // Downscale + JPEG the redacted result too (same as a normal upload) — small +
-    // metadata-free. The black boxes are already baked into the pixels, so shrinking and
-    // JPEG-compressing them can't reveal what's underneath.
-    const _dl=dlScale(), sw=giRedactCanvas.width, sh=giRedactCanvas.height;
-    const sc = Math.max(sw,sh) > _dl.maxDim ? _dl.maxDim/Math.max(sw,sh) : 1;
-    const oc=document.createElement("canvas"); oc.width=Math.max(1,Math.round(sw*sc)); oc.height=Math.max(1,Math.round(sh*sc));
-    const ox=oc.getContext("2d"); ox.fillStyle="#fff"; ox.fillRect(0,0,oc.width,oc.height); ox.imageSmoothingQuality="high"; ox.drawImage(giRedactCanvas,0,0,oc.width,oc.height);
-    oc.toBlob(async (blob)=>{
-      try{
-        const bytes=new Uint8Array(await blob.arrayBuffer());
-        const url=URL.createObjectURL(blob);
-        const name=(captured.name||"file").replace(/\.[^.]+$/,"")+"-redacted.jpg";
-        const redacted={ mimeType:"image/jpeg", size:bytes.length, name, bytes, isImage:true, thumb:await makeThumb(url,640), url };
-        if(giReplace){ giReplace(redacted); }                    // PDF page → replace however the opener wants
-        else if(pendingFile===captured){ if(pendingFile.url) URL.revokeObjectURL(pendingFile.url); pendingFile=redacted; }
-        renderAttach(); updateSendEnabled();
-        setStatus("redacted on-device · "+n+" area(s) blacked out");
-      }catch(_){}
-      closeGuardImg();
-    }, "image/jpeg", _dl.q);
-  }
-  function renderGiFoot(){
-    const f=$("guardImgFoot"), hint=$("guardImgHint");
-    if(giMode==="edit"){
-      hint.innerHTML = "Detected: <b>"+(giFindings.map(x=>esc(x.label)).join(", ")||"sensitive data")+"</b>. Drag to mark extra areas · tap a box to remove it. Nothing leaves your device.";
-      f.innerHTML = `<button class="btn" data-click="guardImgRemove">Remove file</button>
-        <span style="display:flex;gap:8px"><button class="btn" data-click="guardImgKeep">Keep original</button>
-        <button class="btn primary" data-click="giProcess">Process changes ▸</button></span>`;
-    }else{
-      hint.innerHTML = "This is the redacted result — check the black areas cover everything. Nothing has been sent.";
-      f.innerHTML = `<button class="btn" data-click="giBack">◂ Back to edit</button>
-        <span style="display:flex;gap:8px"><button class="btn" data-click="guardImgKeep">Keep original</button>
-        <button class="btn primary" data-click="giApprove">Approve &amp; keep</button></span>`;
-    }
-  }
-  function guardImgKeep(){ const f=giFile; setStatus("kept original — flagged but not redacted"); closeGuardImg(); if(giReplace&&f) {/* PDF: keep original stays as-is */} }
-  function guardImgRemove(){ const f=giFile; closeGuardImg(); if(!giReplace && pendingFile===f) clearImage(); else if(giReplace && f) clearImage(); }
-  function closeGuardImg(){ giFile=null; giBoxes=[]; giManual=[]; giRedactCanvas=null; giReplace=null; giMode="edit"; $("guardImgModal").classList.remove("gi-full"); $("guardImgScrim").classList.remove("open"); }
-
-  // ---------- local OCR (lazy, offline) for the image guard ----------
-  let ocrWorker=null, ocrLoading=null;
-  async function ensureOcr(){
-    if(ocrWorker) return ocrWorker;
-    if(ocrLoading) return ocrLoading;
-    ocrLoading=(async()=>{
-      const T=await import("./vendor/tesseract/tesseract.esm.min.js");
-      const createWorker=T.createWorker||(T.default&&T.default.createWorker);
-      const w=await createWorker("eng",1,{
-        workerPath:"vendor/tesseract/worker.min.js",
-        corePath:"vendor/tesseract/tesseract-core-simd-lstm.wasm.js",
-        langPath:"vendor/tesseract/",           // eng.traineddata.gz lives here
-        gzip:true, cacheMethod:"none",
-      });
-      ocrWorker=w; return w;
-    })();
-    try{ return await ocrLoading; } finally{ ocrLoading=null; }
-  }
-  // Grayscale + contrast + upscale — embossed / low-contrast cards are otherwise
-  // nearly unreadable for OCR. Returns a dataURL, or the original src on failure.
-  async function preprocessForOcr(src){
-    try{
-      const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; });
-      const scale=Math.min(2.2, Math.max(1, 1500/Math.max(img.width||1,img.height||1)));
-      const c=document.createElement("canvas"); c.width=Math.round((img.width||1)*scale); c.height=Math.round((img.height||1)*scale);
-      const x=c.getContext("2d"); x.drawImage(img,0,0,c.width,c.height);
-      const im=x.getImageData(0,0,c.width,c.height), p=im.data;
-      for(let i=0;i<p.length;i+=4){
-        let g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];
-        g=(g-128)*1.7+128;                    // contrast boost
-        p[i]=p[i+1]=p[i+2]=g<0?0:g>255?255:g;
-      }
-      x.putImageData(im,0,0);
-      return c.toDataURL("image/png");
-    }catch(_){ return src; }
-  }
-  // Best-effort: OCR the image locally, run the (lenient) detectors on the text.
-  // Returns { findings, chars, ok, engine } so the caller can show a clear status.
-  // Tries the OS-native engine first (macOS: Apple Vision — faster, far better on
-  // photos), then falls back to the bundled Tesseract-WASM everywhere else.
-  // ---- semantic guard (GLiNER, on-device) ----------------------------------
-  // Zero-shot NER for OPEN-CLASS sensitive data the deterministic detectors can't
-  // catch: person names, postal addresses, tax numbers, ID/passport numbers,
-  // dates of birth. Only active when the `smart-guard` engine is built AND a model
-  // is installed; otherwise smartReady() is false and every path below falls back
-  // to scanText alone. 100% on-device — texts never leave the machine.
-  const GUARD_ENTITY_LABELS = ["person","address","tax number","passport or id number","date of birth"];
-  const GUARD_ENTITY_MAP = {
-    "person":                { type:"name",    label:"a person’s name" },
-    "address":               { type:"address", label:"a postal address" },
-    "tax number":            { type:"taxid",   label:"a tax number" },
-    "passport or id number": { type:"idnum",   label:"an ID or passport number" },
-    "date of birth":         { type:"dob",     label:"a date of birth" },
-  };
-  const mapSmartEntity = (e)=> GUARD_ENTITY_MAP[e.label] || { type:"pii", label:e.label };
-  let _smartAvail;   // cached availability; reset to undefined after a model (un)install
-  function resetSmartAvail(){ _smartAvail=undefined; }
-  async function smartReady(){
-    if(_smartAvail===undefined){ try{ _smartAvail = await Backend.smartAvailable(); }catch(_){ _smartAvail=false; } }
-    return _smartAvail;
-  }
-  // Run the semantic layer over a BATCH of texts in ONE inference. Returns an array
-  // aligned to `texts` (each a list of {type,label}), or null if unavailable.
-  async function smartScanBatch(texts){
-    try{
-      if(!texts || !texts.length || !(await smartReady())) return null;
-      const res = await Backend.smartDetect(texts, GUARD_ENTITY_LABELS);
-      if(!Array.isArray(res)) return null;
-      return res.map(ents => (ents||[]).map(mapSmartEntity));
-    }catch(e){ console.log("[guard] semantic layer unavailable:", (e&&e.message)||e); return null; }
-  }
-
-  async function scanImageForSensitive(file){
-    // Native (macOS Apple Vision) returns per-line boxes → scan each line so we
-    // know exactly WHERE each finding sits (for highlighting + redaction).
-    if(isTauri()){
-      try{
-        const res = await Backend.ocr(bytesToB64(file.bytes));
-        if(Array.isArray(res)){
-          const texts = res.map(b => b.text||"");
-          const smart = await smartScanBatch(texts);   // per-box entities, or null
-          const found=new Map(); const flagged=[]; let chars=0;
-          for(let i=0;i<res.length;i++){
-            const b=res[i], t=texts[i]; chars+=t.length; let hit=false;
-            const f=scanText(t, {ocr:true});
-            if(f.length){ f.forEach(x=>{ if(!found.has(x.type)) found.set(x.type,x); }); hit=true; }
-            if(smart && smart[i] && smart[i].length){ smart[i].forEach(x=>{ if(!found.has(x.type)) found.set(x.type,x); }); hit=true; }
-            if(hit) flagged.push({x:b.x,y:b.y,w:b.w,h:b.h});
-          }
-          // …and once over the WHOLE page. Vision returns one box per line, and scanning
-          // each box on its own can only ever see a fragment: "Anna Schmidt", then
-          // "Musterstraße 5", then "10115 Berlin" — never the address they form together.
-          // Reassembled into reading order, the same detectors see the letterhead.
-          // (No highlight rectangle for these: the finding belongs to a group of lines,
-          // not to one box. The per-box hits above still draw theirs.)
-          for(const x of scanText(boxesToText(res), {ocr:true}))
-            if(!found.has(x.type)) found.set(x.type, x);
-          console.log("[guard] native OCR:", res.length, "lines,", flagged.length, "flagged", smart?"(+semantic)":"");
-          return { findings:[...found.values()], chars, ok:true, engine: smart?"native+smart":"native", boxes:flagged };
-        }
-      }catch(e){ console.log("[guard] native OCR unavailable → WASM:", (e&&e.message)||e); }
-    }
-    // WASM Tesseract fallback — full-text scan, no boxes (no per-region highlight).
-    try{
-      const w=await ensureOcr();
-      const src=(file&&file.url) || URL.createObjectURL(new Blob([file.bytes],{type:file.mimeType}));
-      const pre=await preprocessForOcr(src);
-      const { data }=await w.recognize(pre);
-      const text=(data&&data.text)||"";
-      console.log("[guard] WASM OCR read",text.length,"chars");
-      return { findings: scanText(text, {ocr:true}), chars:text.length, ok:true, engine:"tesseract", boxes:[] };
-    }catch(e){ console.warn("[guard] OCR unavailable:", e); return { findings:[], chars:0, ok:false, engine:"none", error:(e&&e.message)||String(e) }; }
-  }
-
-  // Vision hands back one box per text run. Put them back into reading order — sort by
-  // vertical position, group runs that share a line, then left to right — so the guard
-  // gets a page instead of confetti. Boxes from the rotated recognition passes are
-  // already mapped into this same frame (see ocr.rs), so a sideways address label lands
-  // where it belongs.
-  function boxesToText(boxes){
-    const bs=(boxes||[]).filter(b=>b&&b.text&&b.text.trim());
-    if(!bs.length) return "";
-    const sorted=bs.slice().sort((a,b)=> (a.y+a.h/2)-(b.y+b.h/2) || a.x-b.x);
-    const lines=[]; let cur=[sorted[0]];
-    for(let i=1;i<sorted.length;i++){
-      const p=cur[cur.length-1], b=sorted[i];
-      const pc=p.y+p.h/2, bc=b.y+b.h/2;
-      // Same line when the centres sit within half a line height of each other.
-      if(Math.abs(bc-pc) <= Math.max(p.h,b.h)*0.6) cur.push(b); else { lines.push(cur); cur=[b]; }
-    }
-    lines.push(cur);
-    return lines.map(l=>l.sort((a,b)=>a.x-b.x).map(b=>b.text.trim()).join(" ")).join("\n");
-  }
-
-  // OCR a canvas (used for rendered PDF pages): native first, WASM fallback.
-  async function ocrCanvas(canvas){
-    if(isTauri()){
-      try{ const b64=canvas.toDataURL("image/png").split(",")[1]; const t=await Backend.ocr(b64); if(typeof t==="string") return t; }catch(_){}
-    }
-    try{ const w=await ensureOcr(); const { data }=await w.recognize(canvas); return (data&&data.text)||""; }catch(_){ return ""; }
-  }
-
-  // Lazy-load the locally-bundled pdf.js (offline, no CDN).
-  let pdfjsLib=null;
-  async function ensurePdfjs(){
-    if(pdfjsLib) return pdfjsLib;
-    const m=await import("/vendor/pdfjs/pdf.min.mjs");
-    m.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.mjs";
-    pdfjsLib=m; return m;
-  }
-  // Scan a PDF on-device: read the text layer of each page (digital invoices), and
-  // for pages with (almost) no extractable text — i.e. scanned images — render the
-  // page and OCR it. Nothing leaves the device.
-  // Render the PDF's pages natively (CoreGraphics → PNG + Vision boxes) and
-  // return the FIRST page that carries a sensitive box, ready for the redaction
-  // modal: { png:dataURL, boxes:[{x,y,w,h}], findings:[...], index, total }.
-  // Returns null if nothing renders or no page has a flagged box (→ list only).
-  async function pdfFlaggedPage(file, stop){
-    try{
-      const pages=await Backend.pdfPages(bytesToB64(file.bytes));
-      if(stop && stop()) return null;
-      if(!Array.isArray(pages)) return null;
-      for(let pi=0; pi<pages.length; pi++){
-        const pg=pages[pi]||{};
-        const bx = pg.boxes||[];
-        const texts = bx.map(b => b.text||"");
-        const smart = await smartScanBatch(texts);   // per-box entities, or null
-        const boxes=[]; const found=new Map();
-        for(let i=0;i<bx.length;i++){
-          const b=bx[i]; let hit=false;
-          const f=scanText(texts[i], {ocr:true});
-          if(f.length){ f.forEach(x=>{ if(!found.has(x.type)) found.set(x.type,x); }); hit=true; }
-          if(smart && smart[i] && smart[i].length){ smart[i].forEach(x=>{ if(!found.has(x.type)) found.set(x.type,x); }); hit=true; }
-          if(hit) boxes.push({ x:b.x, y:b.y, w:b.w, h:b.h });
-        }
-        if(boxes.length){
-          return { png:"data:image/png;base64,"+pg.png, boxes,
-                   findings:[...found.values()], index:pi+1, total:pages.length };
-        }
-      }
-    }catch(e){ console.log("[guard] pdf_pages unavailable:", (e&&e.message)||e); }
-    return null;
-  }
-
-  async function scanPdfForSensitive(file, cancelled){
-    const stop=()=> !!(cancelled && cancelled());
-    // 1) Native Rust text-layer extraction — robust in the app (no pdf.js in the
-    //    webview). Handles digital PDFs (invoices). Empty result → likely scanned.
-    if(isTauri()){
-      try{
-        const text=await Backend.pdfText(bytesToB64(file.bytes));
-        if(stop()) return { findings:[], chars:0, ok:false, engine:"cancelled" };
-        if(typeof text==="string"){
-          if(text.trim().length>=8){
-            console.log("[guard] native PDF text:", text.length, "chars");
-            const findings=scanText(text);
-            const smart=await smartScanBatch([text]);    // catch name-/address-only PDFs too
-            if(smart && smart[0]){ const seen=new Set(findings.map(f=>f.type)); smart[0].forEach(x=>{ if(!seen.has(x.type)){ seen.add(x.type); findings.push(x); } }); }
-            // Findings in a digital PDF → render pages so the user can review &
-            // redact the exact spot (same modal as images).
-            const page = findings.length ? await pdfFlaggedPage(file, stop) : null;
-            return { findings, chars:text.length, ok:true, engine: smart?"pdf-native+smart":"pdf-native", page };
-          }
-          // Empty text layer = scanned / image-only PDF → render pages natively
-          // (CoreGraphics) and OCR them with Vision.
-          try{
-            const ocr=await Backend.pdfOcr(bytesToB64(file.bytes));
-            if(stop()) return { findings:[], chars:0, ok:false, engine:"cancelled" };
-            if(typeof ocr==="string" && ocr.trim().length>=2){
-              console.log("[guard] scanned-PDF render+OCR:", ocr.length, "chars");
-              const findings=scanText(ocr, {ocr:true});
-              const smart=await smartScanBatch([ocr]);   // + open-class entities
-              if(smart && smart[0]){ const seen=new Set(findings.map(f=>f.type)); smart[0].forEach(x=>{ if(!seen.has(x.type)){ seen.add(x.type); findings.push(x); } }); }
-              const page = findings.length ? await pdfFlaggedPage(file, stop) : null;
-              return { findings, chars:ocr.length, ok:true, engine: smart?"pdf-ocr+smart":"pdf-ocr", page };
-            }
-          }catch(e){ console.log("[guard] pdf_ocr unavailable:", (e&&e.message)||e); }
-          return { findings:[], chars:0, ok:false, engine:"scanned",
-                   error:"scanned PDF — couldn’t read it (no text layer, OCR returned nothing)" };
-        }
-      }catch(e){ console.log("[guard] native PDF extract unavailable → pdf.js:", (e&&e.message)||e); }
-    }
-    // 2) Fallback: pdf.js (dev browser, or scanned PDFs needing render+OCR).
-    let loadingTask=null;
-    try{
-      const pdfjs=await ensurePdfjs();
-      if(stop()) return { findings:[], chars:0, ok:false, engine:"cancelled" };
-      loadingTask=pdfjs.getDocument({ data: file.bytes.slice() });   // slice → don't detach our upload buffer
-      const doc=await loadingTask.promise;
-      const found=new Map(); let chars=0, ocrPages=0;
-      const addAll=(arr)=>arr.forEach(f=>{ if(!found.has(f.type)) found.set(f.type,f); });
-      const pages=Math.min(doc.numPages, 25);
-      for(let i=1;i<=pages;i++){
-        if(stop()){ try{loadingTask.destroy();}catch(_){}; return { findings:[...found.values()], chars, ok:false, engine:"cancelled" }; }
-        const page=await doc.getPage(i);
-        const tc=await page.getTextContent();
-        // Keep the line breaks: joining every item with a space turned a letter into one
-        // endless line, and an address block is only recognisable as a block.
-        // pdf.js gives each item its own transform; transform[5] is the baseline y.
-        let lastY=null, text="";
-        for(const it of tc.items){
-          const y = it.transform && it.transform[5];
-          if(lastY!==null && typeof y==="number" && Math.abs(y-lastY)>2) text+="\n"; else if(text) text+=" ";
-          text += (it.str||"");
-          if(typeof y==="number") lastY=y;
-        }
-        chars+=text.length;
-        addAll(scanText(text));                          // clean text layer → strict rules
-        // Only OCR pages that have (almost) no extractable text, and cap it — a
-        // rendered A4 page is a big image, so this is the slow part.
-        if(text.trim().length<24 && ocrPages<3){
-          ocrPages++;
-          const vp=page.getViewport({ scale: 1.4 });
-          const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
-          await page.render({ canvasContext:c.getContext("2d"), viewport:vp }).promise;
-          if(stop()){ try{loadingTask.destroy();}catch(_){}; return { findings:[...found.values()], chars, ok:false, engine:"cancelled" }; }
-          const ocr=await ocrCanvas(c); chars+=ocr.length;
-          addAll(scanText(ocr, {ocr:true}));             // OCR'd text → lenient rules
-        }
-      }
-      try{loadingTask.destroy();}catch(_){}
-      if(doc.numPages>pages) console.log("[guard] PDF scan capped at",pages,"of",doc.numPages,"pages");
-      return { findings:[...found.values()], chars, ok:true, engine:"pdf" };
-    }catch(e){ try{loadingTask&&loadingTask.destroy();}catch(_){}; console.warn("[guard] PDF scan failed:", e); return { findings:[], chars:0, ok:false, engine:"none", error:(e&&e.message)||String(e) }; }
-  }
-
-  // Detect the REAL file type from its magic bytes, not the name/extension — so a
-  // PDF renamed to .jpg is still handled as a PDF (and never handed to the image
-  // OCR, which would choke on non-image bytes).
-  function sniffKind(bytes, mt){
-    const b=bytes||new Uint8Array();
-    if(b.length>=4 && b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46) return "pdf";                 // %PDF
-    if(b.length>=3 && b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return "image";                            // JPEG
-    if(b.length>=8 && b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47) return "image";               // PNG
-    if(b.length>=4 && b[0]===0x47&&b[1]===0x49&&b[2]===0x46) return "image";                            // GIF
-    if(b.length>=12 && b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50) return "image";            // WEBP
-    if(mt==="application/pdf") return "pdf";
-    if(/^image\//.test(mt)) return "image";
-    if(/^text\//.test(mt) || /(json|csv|xml|yaml)/.test(mt)) return "text";
-    return "other";
-  }
-  // Dispatch a scan by REAL file type.
-  async function scanFileForSensitive(file, cancelled){
-    const kind=sniffKind(file&&file.bytes, (file&&file.mimeType)||"");
-    if(kind==="image") return scanImageForSensitive(file);
-    if(kind==="pdf") return scanPdfForSensitive(file, cancelled);
-    if(kind==="text"){
-      try{
-        const text=new TextDecoder().decode(file.bytes);
-        const findings=scanText(text);
-        const smart=await smartScanBatch([text]);        // + open-class entities
-        if(smart && smart[0]){ const seen=new Set(findings.map(f=>f.type)); smart[0].forEach(x=>{ if(!seen.has(x.type)){ seen.add(x.type); findings.push(x); } }); }
-        return { findings, chars:text.length, ok:true, engine: smart?"text+smart":"text" };
-      }
-      catch(_){ return { findings:[], chars:0, ok:false, engine:"none" }; }
-    }
-    return { findings:[], chars:0, ok:true, engine:"none" };
   }
 
   // ---------- account (in-app dialogs — prompt/confirm/alert are no-ops in the
@@ -6224,16 +5635,14 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function palMapping(sess){ return [ ...((palData && palData.placeholders) || []), ...((sess && sess.pii) || []) ]; }
   // For what leaves the device from the palace — the index, a file the model asked for:
   // anonymised whenever the check is not off. New placeholders are kept in the palace.
+  // For what leaves the device from the palace (the index, a file the model asked for):
+  // the values the person chose to anonymise stay anonymised. Nothing else is changed —
+  // with the palace on, what is kept is the person's to decide (2026-11-23).
   function palAnonymizer(sess){
     if(piiOpts().mode === "off") return (x)=>x;
     const map = palMapping(sess);
-    const added = [];
-    const fn = (x)=>{
-      const r = anonymizeAll(String(x||""), map, { ignore: piiOpts().ignore });
-      if(r.added.length){ map.push(...r.added); added.push(...r.added); }
-      return r.text;
-    };
-    fn.flush = ()=>{ if(added.length && palOn()) Backend.palaceApply(added.map(p=>({ op:"placeholder", ph:p.ph, value:p.value, kind:p.kind }))).then(r=>{ if(r&&r.palace) palData=r.palace; }).catch(()=>{}); };
+    const fn = (x)=>anonymizeKnown(String(x||""), map);
+    fn.flush = ()=>{};
     return fn;
   }
   async function palaceRefresh(){
@@ -6470,19 +5879,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       try{ await Vault.save(sess); }catch(_){}
       if(sess === current) renderThread();
       let ops = parseExtraction(r && r.text, palData);
-      // The personal-info check on what is about to be kept (§6.2), without asking: what
-      // it finds is anonymised quietly. Saving memory happens in the background and must
-      // not interrupt; whoever wants it otherwise turns the check off in the palace's
-      // settings, or chooses "Ask before saving" there.
+      // Kept as said: the person chose the palace and decides what goes into it (the check
+      // spoke when they typed it). Only values they chose to anonymise stay anonymised.
       const piiMode = piiOpts().mode;
       const map = palMapping(sess);
-      ops = ops.map(o=>{
-        if(!o.text || piiMode === "off") return o;
-        let text = anonymizeKnown(o.text, map);
-        const f = detectPII(text, { ignore: piiOpts().ignore });
-        if(f.length){ const rr = piiRedact(text, f, map); map.push(...rr.added); text = rr.text; }
-        return { ...o, text };
-      });
+      ops = ops.map(o=> (!o.text || piiMode === "off") ? o : { ...o, text: anonymizeKnown(o.text, map) });
       // Placeholders the lines use must be in the palace, or another device could not
       // read them back.
       const phOps = [];
@@ -6808,7 +6209,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     cancelMsg, resendMsg, showDismissed, retrieveMsg, openConnSheet, closeConnSheet, rebuildRoute,
     rebuildRouteFromSheet, copyResumeLog, routeDismiss, iterateImg, openBuy, closeBuy, openAccount,
     closeAccount, doAccountNew, doAccountReveal, doAccountRestore, doAccountDelete, doMigrate, startQrScan,
-    stopQrScan, showRestore, askNew, cancelAcctView, qNav, scrollToBottom, reopenGuard, checkCredit,
+    stopQrScan, showRestore, askNew, cancelAcctView, qNav, scrollToBottom, checkCredit,
     openEntryPicker, showExitInfo, chooseGateway, closeGw, filterGw, toggleGwOpt, acceptTerms, declineTerms,
     termsAgreeToggle, chooseModel, openLink, openSite, writeSupport, paymentSupport, startPhraseCheck,
     submitPhraseCheck, showPhraseAgain, toggleImgOvl, saveImgTap, liveNudgeUse, liveNudgeSkip, reconnectMix,
@@ -6816,8 +6217,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     clearImage, openSupport, closeSupport, openSupportForm, openSupportList, supCat, supPick, onSupPicked,
     supShotClear, supSend, supSendReply, supOpenThread, setMenuKind, toggleLatest, startMode,
     imgSettled, openSettings, closeSettings, navPage, navBack, acctNav, acctBack,
-    backFromRestore, confirmGuard, closeGuardModal, guardImgKeep, guardImgRemove, closeGuardImg, giZoom,
-    giZoomReset, giToggleFull, giProcess, giBack, giApprove, tutShow, tutNext, tutBack, tutSkip,
+    backFromRestore, tutShow, tutNext, tutBack, tutSkip,
     cancelUpload, voiceTap, voiceStopTap, voiceSendTap, voiceCancelTap,
     openPalace, closePalace, palaceIndTap, palaceSyncNow, palaceOptIn, palDiffOpen, closePalDiff, palUndoAll, palUndoOne,
     palAskSave, palAskDiscard, piiDecide, piiCancel, piiNever, palFileEdit, palFileNever, palFileDelete, palLineEdit,
@@ -6886,7 +6286,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     { t:"Create your account",   x:"Open <b>Account &amp; recovery</b> and create one. You get a <b>recovery phrase</b> — that phrase <i>is</i> your account and your balance. Write it down; no one can restore it for you." },
     { t:"Sealed, even from us",  x:"Your balance and your questions are handled inside an <b>enclave</b>: a sealed machine running published code. The app checks its proof before sending anything — we run it, and still cannot look inside." },
     { t:"Choose a plan",         x:"Tap <b>Get credit</b> and pick a plan. Every month brings a fresh allowance of <b>TOKU</b>, paid by card on Stripe's page — the enclave never learns more than that a plan was paid." },
-    { t:"Start chatting",        x:"That's it — ask anything. The <b>privacy guard</b> warns before you send sensitive data, and <b>smart pruning</b> trims each request so it costs less. All on this device." },
+    { t:"Start chatting",        x:"That's it — ask anything. The <b>personal-info check</b> can swap names and addresses for placeholders before you send, and <b>smart pruning</b> trims each request so it costs less. All on this device." },
   ];
   // Screenshot-style step images (stand-ins; swap real PNGs later). ts- classes are
   // namespaced so nothing collides with the app's own CSS.

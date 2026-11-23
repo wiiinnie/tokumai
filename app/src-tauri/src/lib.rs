@@ -4,10 +4,9 @@
 //!
 //! What lives here and nowhere else: the recovery phrase (encrypted under a keychain key,
 //! `profile`), the chat history (`vault`), and the platform bits (save dialogs, the
-//! browser, OCR). There is no money on the device: the balance is on the account, inside
+//! browser). There is no money on the device: the balance is on the account, inside
 //! the enclave, and comes back from the phrase on any device.
 
-mod detect;
 /// The StoreKit 2 bridge, and only on the platform that has a StoreKit.
 #[cfg(target_os = "ios")]
 mod iap_ios;
@@ -15,7 +14,6 @@ mod iap_ios;
 #[cfg(target_os = "ios")]
 mod ios_native;
 mod keystore;
-mod ocr;
 mod owner;
 mod palace;
 mod profile;
@@ -2061,70 +2059,6 @@ fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     }
 }
 
-// ---- the privacy guard's readers (all on the device) -----------------------------------
-
-#[tauri::command]
-async fn ocr_scan(image: String) -> Result<Vec<ocr::TextBox>, String> {
-    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-    let bytes = B64.decode(image.as_bytes()).map_err(|e| format!("bad image data: {e}"))?;
-    tokio::task::spawn_blocking(move || ocr::recognize(&bytes)).await.map_err(|e| format!("ocr task failed: {e}"))?
-}
-
-#[tauri::command]
-async fn pdf_text(image: String) -> Result<String, String> {
-    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-    let bytes = B64.decode(image.as_bytes()).map_err(|e| format!("bad pdf data: {e}"))?;
-    tokio::task::spawn_blocking(move || pdf_extract::extract_text_from_mem(&bytes).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| format!("pdf task failed: {e}"))?
-}
-
-#[tauri::command]
-async fn pdf_ocr(image: String) -> Result<String, String> {
-    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-    let bytes = B64.decode(image.as_bytes()).map_err(|e| format!("bad pdf data: {e}"))?;
-    tokio::task::spawn_blocking(move || ocr::recognize_pdf(&bytes)).await.map_err(|e| format!("pdf-ocr task failed: {e}"))?
-}
-
-#[derive(serde::Serialize)]
-struct PdfPageJson {
-    png: String,
-    boxes: Vec<ocr::TextBox>,
-}
-
-#[tauri::command]
-async fn pdf_pages(image: String) -> Result<Vec<PdfPageJson>, String> {
-    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-    let bytes = B64.decode(image.as_bytes()).map_err(|e| format!("bad pdf data: {e}"))?;
-    let pages = tokio::task::spawn_blocking(move || ocr::recognize_pdf_pages(&bytes)).await.map_err(|e| format!("pdf-pages task failed: {e}"))??;
-    Ok(pages.into_iter().map(|p| PdfPageJson { png: B64.encode(&p.png), boxes: p.boxes }).collect())
-}
-
-fn smart_paths(app: &AppHandle) -> Option<(PathBuf, PathBuf)> {
-    use tauri::path::BaseDirectory;
-    for base in [BaseDirectory::Resource, BaseDirectory::AppData] {
-        let model = app.path().resolve("models/gliner/model.onnx", base).ok();
-        let tok = app.path().resolve("models/gliner/tokenizer.json", base).ok();
-        if let (Some(m), Some(t)) = (model, tok) {
-            if m.is_file() && t.is_file() {
-                return Some((m, t));
-            }
-        }
-    }
-    None
-}
-
-#[tauri::command]
-fn smart_available(app: AppHandle) -> bool {
-    smart_paths(&app).map(|(m, t)| detect::available(&m, &t)).unwrap_or(false)
-}
-
-#[tauri::command]
-async fn smart_detect(app: AppHandle, texts: Vec<String>, labels: Vec<String>) -> Result<Vec<Vec<detect::Entity>>, String> {
-    let (model, tok) = smart_paths(&app).ok_or("smart-guard model not installed")?;
-    tokio::task::spawn_blocking(move || detect::detect(&model, &tok, &texts, &labels, 0.5)).await.map_err(|e| format!("detect task failed: {e}"))?
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // The Nym client's Sphinx crypto is stack-hungry: big stacks for every thread.
@@ -2183,7 +2117,6 @@ pub fn run() {
             support_send, support_list, support_diag,
             vault_list, vault_load, vault_save, vault_remove, vault_purge_webdata,
             save_file, save_image, pick_image, open_external,
-            ocr_scan, pdf_text, pdf_ocr, pdf_pages, smart_available, smart_detect,
             voice::voice_available, voice::voice_start, voice::voice_poll, voice::voice_stop, voice::voice_cancel,
             palace_status, palace_set_config, palace_get, palace_apply, palace_sync, palace_wipe, palace_export, palace_import,
         ])

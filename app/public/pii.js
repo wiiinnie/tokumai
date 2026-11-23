@@ -19,12 +19,15 @@
 // Pure: no storage, no DOM, no network. Runs the same in the app and under node --test.
 // ---------------------------------------------------------------------------
 
+import { BIP39_EN } from "./bip39-en.js";
+
 export const PII_MODES = ["ask", "always", "off"];
 export const PII_DEFAULTS = Object.freeze({ mode: "ask" });
 
 const PREFIX = {
   employer: "EMPLOYER", company: "COMPANY", person: "PERSON", email: "EMAIL", phone: "PHONE",
-  address: "ADDRESS", iban: "IBAN", card: "CARD", birthdate: "BIRTHDATE",
+  address: "ADDRESS", iban: "IBAN", card: "CARD", birthdate: "BIRTHDATE", id: "ID_NUMBER",
+  phrase: "RECOVERY_PHRASE",
 };
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -38,12 +41,9 @@ const NOT_NAMES = new Set(["Ich", "I", "Er", "Sie", "Es", "Wir", "Ihr", "Der", "
   "Uns", "Euch", "Ihm", "Ihn", "Ihnen", "Dir", "Dich", "Me", "My", "Mein", "Meine", "Dort", "Hier", "There", "Here"]);
 
 const CAP = "[A-ZÄÖÜ][\\p{L}\\p{N}&.'’\\-]*";
-const ORG_TAIL = "(?:\\s+(?:" + CAP + "|AG|GmbH|SE|KG|KGaA|e\\.V\\.|Inc\\.?|Ltd\\.?|LLC|plc|Corp\\.?|& Co\\.?(?: KG)?))";
-const ORG_AT = new RegExp("(?:(?:der|dem|den|die|the)\\s+)?(" + CAP + ORG_TAIL + "{0,3})", "uy");
 const PERSON_AT = new RegExp("(?:(?:Herr|Frau|Dr\\.|Mr\\.?|Mrs\\.?|Ms\\.?)\\s+)?(" + CAP + "(?:\\s+" + CAP + ")?)", "uy");
 
-const EMPLOYER_TRIGGER = /(?<![\p{L}])(?:arbeite[nt]?\s+(?:jetzt\s+|seit\s+\S+\s+|noch\s+)?(?:bei|für)|bin\s+(?:jetzt\s+|seit\s+\S+\s+)?(?:angestellt\s+|beschäftigt\s+|tätig\s+)?bei|(?:mein|unser)\s+arbeitgeber\s+(?:ist|heißt)|(?:mein|meine)\s+(?:chef|chefin)\s+bei|(?:job|stelle|praktikum|ausbildung)\s+bei|angefangen\s+bei|wechsle\s+zu|work(?:s|ing)?\s+(?:now\s+)?(?:at|for)|employed\s+(?:at|by)|(?:my|our)\s+employer\s+is|(?:my\s+)?boss\s+at|(?:job|internship|position)\s+at|(?:i|we)\s+joined)\s+/giu;
-const PERSON_TRIGGER = /(?<![\p{L}])(?:(?:mein|meine|meinem|meiner|meinen)\s+(?:chef|chefin|frau|mann|ehefrau|ehemann|freund|freundin|kollege|kollegin|sohn|tochter|bruder|schwester|mutter|vater|partner|partnerin|nachbar|nachbarin|vermieter|vermieterin|ärztin|arzt|therapeut|therapeutin|lehrer|lehrerin)(?:\s+heißt|,)?|ich\s+heiße|mein\s+name\s+ist|namens|my\s+(?:boss|wife|husband|friend|girlfriend|boyfriend|colleague|coworker|son|daughter|brother|sister|mother|mom|mum|father|dad|partner|neighbou?r|landlord|landlady|doctor|therapist|teacher)(?:\s+is\s+called|\s+named|\s+is|,)?|my\s+name\s+is|i'?m\s+called|named)\s+/giu;
+const PERSON_TRIGGER = /(?<![\p{L}])(?:(?:mein|meine|meinem|meiner|meinen)\s+(?:chef|chefin|frau|mann|ehefrau|ehemann|freund|freundin|kollege|kollegin|sohn|tochter|bruder|schwester|mutter|vater|partner|partnerin|nachbar|nachbarin|vermieter|vermieterin|ärztin|arzt|therapeut|therapeutin|lehrer|lehrerin)(?:\s+heißt|,)?|ich\s+heiße|mein\s+name\s+ist|namens|my\s+(?:boss|wife|husband|friend|girlfriend|boyfriend|colleague|coworker|son|daughter|brother|sister|mother|mom|mum|father|dad|partner|neighbou?r|landlord|landlady|doctor|therapist|teacher)(?:\s+is\s+called|\s+named|\s+is|,)?|my\s+name\s+is|i'?m\s+called|named|me\s+llamo|mi\s+nombre\s+es|je\s+m'?appelle|mon\s+nom\s+est|mi\s+chiamo|il\s+mio\s+nome\s+è|mijn\s+naam\s+is|ik\s+heet)\s+/giu;
 const BIRTH_TRIGGER = /(?<![\p{L}])(?:geboren\s+(?:am\s+)?|geb\.\s*|geburtstag\s+(?:ist\s+)?(?:am\s+)?|geburtsdatum:?\s*|born\s+(?:on\s+)?|birthday\s+(?:is\s+)?(?:on\s+)?|date\s+of\s+birth:?\s*|dob:?\s*)/giu;
 const MONTHS = "Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|January|February|March|May|June|July|October|December|Jan\\.?|Feb\\.?|Mar\\.?|Apr\\.?|Jun\\.?|Jul\\.?|Aug\\.?|Sep\\.?|Sept\\.?|Oct\\.?|Okt\\.?|Nov\\.?|Dec\\.?|Dez\\.?";
 const DATE_AT = new RegExp("(\\d{1,2}\\.\\s?\\d{1,2}\\.\\s?(?:19|20)?\\d{2}|(?:19|20)\\d{2}-\\d{2}-\\d{2}|\\d{1,2}\\.?\\s+(?:" + MONTHS + ")\\s+(?:19|20)\\d{2}|(?:" + MONTHS + ")\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2}|\\d{1,2}/\\d{1,2}/(?:19|20)?\\d{2})", "uy");
@@ -95,6 +95,93 @@ function* triggered(text, trigger, at, kind) {
   }
 }
 
+// ---- national identity numbers: only formats with a fixed shape and, where the number
+// has one, its check digit — so that an order number or a phone number is not taken for
+// one. A tax id with no checksum strong enough on its own needs the word beside it.
+
+const SSN_US = /(?<![\d-])(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![\d-])/g;
+const NINO_UK = /\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/g;
+const SVNR_DE = /\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g;
+const TAXID_DE = /(?:steuer-?id(?:entifikationsnummer)?|steuerliche\s+identifikationsnummer|idnr\.?|tax\s+id)\D{0,20}(\d{2}\s?\d{3}\s?\d{3}\s?\d{3})\b/giu;
+const DNI_ES = /\b([XYZ]?\d{7,8})-?([A-Z])\b/g;
+const NIR_FR = /\b([12])\s?(\d{2})\s?(\d{2})\s?(\d{2}|2A|2B)\s?(\d{3})\s?(\d{3})\s?(\d{2})\b/g;
+const CF_IT = /\b[A-Z]{6}\d{2}[A-EHLMPR-T]\d{2}[A-Z]\d{3}[A-Z]\b/g;
+
+function svnrValid(raw) {
+  const s = raw.replace(/\s/g, "");
+  const letter = String(s.charCodeAt(8) - 64).padStart(2, "0");
+  const digits = (s.slice(0, 8) + letter + s.slice(9, 11)).split("").map(Number);
+  const w = [2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1];
+  const sum = digits.reduce((a, d, i) => a + [...String(d * w[i])].reduce((x, c) => x + +c, 0), 0);
+  return sum % 10 === +s[11];
+}
+
+function taxIdDeValid(raw) {
+  const d = raw.replace(/\s/g, "");
+  if (d.length !== 11 || d[0] === "0") return false;
+  let p = 10;
+  for (let i = 0; i < 10; i++) {
+    let s = (+d[i] + p) % 10;
+    if (s === 0) s = 10;
+    p = (s * 2) % 11;
+  }
+  return (11 - p) % 10 === +d[10];
+}
+
+function dniValid(num, letter) {
+  const n = +num.replace(/^X/, "0").replace(/^Y/, "1").replace(/^Z/, "2");
+  return num.length >= 8 && "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23] === letter;
+}
+
+function nirValid(m) {
+  const dept = m[4] === "2A" ? "19" : m[4] === "2B" ? "18" : m[4];
+  const n = BigInt(m[1] + m[2] + m[3] + dept + m[5] + m[6]);
+  return 97n - (n % 97n) === BigInt(+m[7]);
+}
+
+function cfValid(cf) {
+  const odd = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23];
+  let sum = 0;
+  for (let i = 0; i < 15; i++) {
+    const c = cf[i];
+    const v = /\d/.test(c) ? +c : c.charCodeAt(0) - 65;
+    sum += i % 2 === 0 ? odd[v] : v;
+  }
+  return String.fromCharCode(65 + (sum % 26)) === cf[15];
+}
+
+function* nationalIds(text) {
+  const at = (value, start) => ({ kind: "id", value, start, end: start + value.length });
+  for (const m of text.matchAll(SSN_US)) yield at(m[0], m.index);
+  for (const m of text.matchAll(NINO_UK)) yield at(m[0], m.index);
+  for (const m of text.matchAll(SVNR_DE)) if (svnrValid(m[0])) yield at(m[0], m.index);
+  for (const m of text.matchAll(TAXID_DE)) if (taxIdDeValid(m[1])) yield at(m[1], m.index + m[0].length - m[1].length);
+  for (const m of text.matchAll(DNI_ES)) if (dniValid(m[1], m[2])) yield at(m[0], m.index);
+  for (const m of text.matchAll(NIR_FR)) if (nirValid(m)) yield at(m[0], m.index);
+  for (const m of text.matchAll(CF_IT)) if (cfValid(m[0])) yield at(m[0], m.index);
+}
+
+// ---- a recovery phrase: twelve or more words in a row from the BIP39 list — tokumai's
+// own 24 words, or a crypto wallet's. Whoever has them has the account.
+function* recoveryPhrases(text) {
+  const words = [...text.matchAll(/[a-z]+/g)];
+  let run = [];
+  const flush = function* () {
+    if (run.length >= 12) {
+      const start = run[0].index, last = run[run.length - 1];
+      yield { kind: "phrase", value: text.slice(start, last.index + last[0].length), start, end: last.index + last[0].length };
+    }
+    run = [];
+  };
+  for (const w of words) {
+    const prev = run[run.length - 1];
+    const gap = prev ? text.slice(prev.index + prev[0].length, w.index) : "";
+    if (BIP39_EN.has(w[0]) && (!prev || /^[\s,;\d.]*$/.test(gap))) run.push(w);
+    else { yield* flush(); if (BIP39_EN.has(w[0])) run.push(w); }
+  }
+  yield* flush();
+}
+
 /**
  * Find personal information in a text.
  * @param {string} text
@@ -119,10 +206,11 @@ export function detectPII(text, opts = {}) {
   for (const m of text.matchAll(ADDRESS_DE)) push("address", m[0], m.index);
   for (const m of text.matchAll(ADDRESS_EN)) push("address", m[0], m.index);
   for (const f of triggered(text, BIRTH_TRIGGER, DATE_AT, "birthdate")) found.push(f);
-  for (const f of triggered(text, EMPLOYER_TRIGGER, ORG_AT, "employer")) found.push(f);
   for (const f of triggered(text, PERSON_TRIGGER, PERSON_AT, "person")) found.push(f);
+  for (const f of nationalIds(text)) found.push(f);
+  for (const f of recoveryPhrases(text)) found.push(f);
   // Structured finds and triggered ones first, then the longer; no overlaps.
-  const rank = { email: 0, iban: 0, card: 0, phone: 1, address: 1, birthdate: 1, employer: 2, person: 2, company: 3 };
+  const rank = { phrase: 0, email: 0, iban: 0, card: 0, id: 0, phone: 1, address: 1, birthdate: 1, employer: 2, person: 2, company: 3 };
   found.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const kept = [];
   for (const f of found) {

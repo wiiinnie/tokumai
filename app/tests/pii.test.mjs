@@ -5,13 +5,38 @@ import { detectPII, redact, deanonymize, anonymizeKnown, placeholderFor, anonymi
 
 const kinds = (t, o) => detectPII(t, o).map((f) => [f.kind, f.value]);
 
-test("an employer named after a trigger phrase is found, in German and English", () => {
-  assert.deepEqual(kinds("Ich arbeite bei der Telekom als Entwickler."), [["employer", "Telekom"]]);
-  assert.deepEqual(kinds("ich arbeite für Siemens"), [["employer", "Siemens"]]);
-  assert.deepEqual(kinds("I work at Acme Robotics Inc. in Berlin"), [["employer", "Acme Robotics Inc"]]);
-  assert.deepEqual(kinds("Mein Chef bei Bosch ist streng"), [["employer", "Bosch"]]);
-  assert.deepEqual(kinds("We met at Google last year"), [], "a company without a trigger is not personal");
-  assert.deepEqual(kinds("Ich fahre einen BMW 3er"), [], "nor is a brand");
+test("an employer, a company or a brand is not personal by itself", () => {
+  assert.deepEqual(kinds("Ich arbeite bei der Telekom als Entwickler."), []);
+  assert.deepEqual(kinds("We met at Google last year"), []);
+  assert.deepEqual(kinds("Ich fahre einen BMW 3er und lebe in Barcelona"), []);
+});
+
+test("names after a phrase that introduces them, in six languages", () => {
+  assert.deepEqual(kinds("Mein Name ist Max Müller"), [["person", "Max Müller"]]);
+  assert.deepEqual(kinds("Me llamo Carlos García"), [["person", "Carlos García"]]);
+  assert.deepEqual(kinds("je m'appelle Claire Martin"), [["person", "Claire Martin"]]);
+  assert.deepEqual(kinds("Mi chiamo Luca Rossi"), [["person", "Luca Rossi"]]);
+  assert.deepEqual(kinds("ik heet Sanne Jansen"), [["person", "Sanne Jansen"]]);
+});
+
+test("national identity numbers, only where shape and check digit fit", () => {
+  assert.deepEqual(kinds("SSN 123-45-6789"), [["id", "123-45-6789"]]);
+  assert.ok(!kinds("SSN 000-45-6789").some(([k]) => k === "id"), "never issued");
+  assert.deepEqual(kinds("NI number AB 12 34 56 C"), [["id", "AB 12 34 56 C"]]);
+  assert.deepEqual(kinds("Sozialversicherungsnummer 65170839J003"), [["id", "65170839J003"]]);
+  assert.deepEqual(kinds("Sozialversicherungsnummer 65170839J004"), [], "wrong check digit");
+  assert.deepEqual(kinds("Meine Steuer-ID ist 86095742719"), [["id", "86095742719"]]);
+  assert.deepEqual(kinds("Bestellnummer 86095742719"), [], "eleven digits without the word are an order number");
+  assert.deepEqual(kinds("DNI 12345678Z"), [["id", "12345678Z"]]);
+  assert.deepEqual(kinds("DNI 12345678A"), [], "wrong letter");
+  assert.deepEqual(kinds("NIR 1 85 05 78 006 084 91"), [["id", "1 85 05 78 006 084 91"]]);
+  assert.deepEqual(kinds("codice fiscale RSSMRA85T10A562S"), [["id", "RSSMRA85T10A562S"]]);
+});
+
+test("a recovery phrase of twelve or more BIP39 words", () => {
+  const words = "abandon ability able about above absent absorb abstract absurd abuse access accident";
+  assert.deepEqual(kinds("my words: " + words), [["phrase", words]]);
+  assert.deepEqual(kinds("I think we should talk about this idea again and maybe also ask them what they want"), [], "ordinary English");
 });
 
 test("people, email, phone, IBAN, card, address and birth date", () => {
@@ -40,23 +65,21 @@ test("ordinary text is left alone", () => {
 });
 
 test("a value the person never wants to be asked about again is not reported", () => {
-  assert.deepEqual(kinds("Ich arbeite bei der Telekom", { ignore: ["telekom"] }), []);
+  assert.deepEqual(kinds("Meine Frau Anna", { ignore: ["anna"] }), []);
 });
 
 test("placeholders are stable and the round trip puts the values back", () => {
   const mapping = [];
-  const text = "Ich arbeite bei der Telekom, meine Frau Anna auch bei der Telekom.";
+  const text = "Meine Frau Anna kommt mit, schreib Anna eine Mail an anna@example.org.";
   const r = anonymizeAll(text, mapping);
-  assert.equal(r.text, "Ich arbeite bei der [EMPLOYER_1], meine Frau [PERSON_1] auch bei der [EMPLOYER_1].");
+  assert.equal(r.text, "Meine Frau [PERSON_1] kommt mit, schreib [PERSON_1] eine Mail an [EMAIL_1].");
   assert.equal(r.added.length, 2);
   mapping.push(...r.added);
   // The model answers with the placeholders; the display puts the real words back.
-  const answer = "Bei [EMPLOYER_1] sind Sie und [PERSON_1] gut aufgehoben.";
-  assert.equal(deanonymize(answer, mapping), "Bei Telekom sind Sie und Anna gut aufgehoben.");
+  assert.equal(deanonymize("Grüße an [PERSON_1] ([EMAIL_1])", mapping), "Grüße an Anna (anna@example.org)");
   // Known values are replaced without asking again; new ones get the next number.
-  assert.equal(anonymizeKnown("Telekom zahlt gut", mapping), "[EMPLOYER_1] zahlt gut");
-  assert.equal(placeholderFor("Siemens", "employer", mapping).ph, "[EMPLOYER_2]");
-  assert.equal(placeholderFor("telekom", "company", mapping).ph, "[EMPLOYER_1]");
-  const again = redact("I work for Siemens", detectPII("I work for Siemens"), mapping);
-  assert.equal(again.text, "I work for [EMPLOYER_2]");
+  assert.equal(anonymizeKnown("Anna zahlt", mapping), "[PERSON_1] zahlt");
+  assert.equal(placeholderFor("Tom", "person", mapping).ph, "[PERSON_2]");
+  // Placeholders made before (an employer, in an older palace) still read back.
+  assert.equal(deanonymize("[EMPLOYER_1]", [{ ph: "[EMPLOYER_1]", value: "Telekom", kind: "employer" }]), "Telekom");
 });

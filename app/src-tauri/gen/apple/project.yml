@@ -109,10 +109,8 @@ targets:
       - sdk: QuartzCore.framework
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
-      # Vision: the OCR path shared with macOS (ocr.rs). CoreFoundation: the Keychain and
-      # security-framework calls. StoreKit: stage 2, linked now so the project does not have
-      # to be regenerated for it.
-      - sdk: Vision.framework
+      # CoreFoundation: the Keychain and security-framework calls. StoreKit: stage 2, linked
+      # now so the project does not have to be regenerated for it.
       - sdk: CoreFoundation.framework
       - sdk: UIKit.framework
       - sdk: WebKit.framework

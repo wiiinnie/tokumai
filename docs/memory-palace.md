@@ -111,15 +111,26 @@ Off, paused for the chat (incognito), or no palace: nothing runs.
 
 ## The personal-information check
 
-On the device, before anything leaves it: the prompt, the index, a file the model asked
-for. Employers and people's names after a trigger phrase ("ich arbeite bei …", "my wife …";
-a company or brand merely mentioned is not personal), email, phone, postal address, IBAN and card numbers (with their
-checksums), birth dates after a trigger. Modes: ask (default) / always anonymise / off.
-"Anonymize" puts a stable placeholder in place (`[EMPLOYER_1]`); the mapping is kept in the
-chat (vault) and in the palace (sealed, so another device can read lines back) and never
-goes to a model; the answer is shown with the values put back. "Don't ask again for …" is
-kept on the device. Memory content leaving the device is always anonymised unless the check
-is off.
+On the device, and only while the Memory Palace is on for the chat: then what is typed may
+be kept and read back into later chats. It points out a real name after a phrase that
+introduces one (German, English, Spanish, French, Italian, Dutch), an email address, a
+phone number, a postal address (German and English style), an IBAN (checksum), a card
+number (Luhn), a birth date after a phrase that introduces it, national identity numbers
+whose shape and check digit fit (US SSN, UK National Insurance, German social-insurance
+number, German tax id next to its name, Spanish DNI/NIE, French NIR, Italian codice
+fiscale), and a recovery phrase (twelve or more BIP39 words in a row). An employer, a
+company or a brand is not personal by itself and is not pointed out.
+
+Modes: ask (default) / always anonymise / off. "Anonymize" puts a stable placeholder in
+place (`[PERSON_1]`); the mapping is kept in the chat (vault) and in the palace (sealed, so
+another device can read lines back), never goes to a model, and the answer is shown with
+the values put back. A value anonymised once stays anonymised whenever memory is read.
+Everything else is kept and sent as the person said it: with the palace on, what goes
+into it is theirs to decide, and the opt-in says what that means (2026-11-23; before, the
+extraction anonymised whatever the check found on its own).
+
+The Data Guard (scanning attachments with OCR, and prompts for sensitive data) is gone
+(2026-11-23).
 
 ## Threat model: what changes
 

@@ -78,7 +78,7 @@ const STRINGS = {
     "palace.screen.pii_ask": "Ask",
     "palace.screen.pii_always": "Always anonymize",
     "palace.screen.pii_off": "Off",
-    "palace.screen.pii_hint": "Runs on this device before anything is sent: your message, the index and any memory the model reads.",
+    "palace.screen.pii_hint": "On this device, while the Memory Palace is on: when you type a real name, an address, an ID, card or account number or a recovery phrase, tokumai points it out before it is sent and kept. Values you anonymise stay anonymised whenever memory is read.",
     "palace.screen.incognito": "Pause for this chat (incognito)",
     "palace.screen.incognito_hint": "This chat neither reads nor writes memory.",
     "palace.screen.never": "never send",
@@ -101,14 +101,14 @@ const STRINGS = {
     // opt-in (§9a)
     "palace.optin.title": "Turn on the Memory Palace?",
     "palace.optin.body": "tokumai can remember things about you across chats and devices — like the big assistants, but end-to-end encrypted: the keys come from your recovery phrase, and the operator stores only ciphertext it cannot read or link to your payments.",
-    "palace.optin.tradeoff": "Your memory is end-to-end encrypted. If you use it, the model can recognize you across chats by what you tell it.",
+    "palace.optin.tradeoff": "What it stores, it stores as you said it. When a chat needs a memory, that part goes to the model provider (OpenAI or Google) with your question — so the provider can recognise you across chats by facts like \"lives in Barcelona, has two kids, drives a Porsche\". It still never learns from tokumai who you are: not your IP, your account or your payment. Real names, addresses, ID and card numbers are better left out; tokumai points them out when you type them.",
     "palace.optin.phrase": "Your recovery phrase now also opens your whole memory. Keep it safe.",
     "palace.optin.on": "Turn on",
     "palace.optin.local": "This device only",
     "palace.optin.no": "Not now",
     // PII prompt (§7)
     "palace.pii.title": "Personal information?",
-    "palace.pii.intro": "It looks like you're sharing personal information:",
+    "palace.pii.intro": "This looks like personal information. With the Memory Palace on, it may also be kept and read back into later chats:",
     "palace.pii.ask": "Anonymize it?",
     "palace.pii.anonymize": "Anonymize",
     "palace.pii.as_is": "Send as is",
@@ -122,6 +122,8 @@ const STRINGS = {
     "palace.pii.kind.iban": "IBAN",
     "palace.pii.kind.card": "card number",
     "palace.pii.kind.birthdate": "birth date",
+    "palace.pii.kind.id": "ID number",
+    "palace.pii.kind.phrase": "recovery phrase",
   },
   de: {
     "palace.name": "Gedächtnispalast",
@@ -211,7 +213,7 @@ const STRINGS = {
     "palace.screen.cancel": "Abbrechen",
     "palace.optin.title": "Gedächtnispalast einschalten?",
     "palace.optin.body": "tokumai kann sich über Chats und Geräte hinweg Dinge über dich merken — wie die großen Assistenten, aber Ende-zu-Ende verschlüsselt: Die Schlüssel stammen aus deiner Wiederherstellungsphrase, und der Betreiber speichert nur Chiffretext, den er weder lesen noch deinen Zahlungen zuordnen kann.",
-    "palace.optin.tradeoff": "Deine Erinnerungen sind Ende-zu-Ende verschlüsselt. Wenn du sie nutzt, kann das Modell dich über Chats hinweg an dem erkennen, was du ihm erzählst.",
+    "palace.optin.tradeoff": "Gespeichert wird, was du sagst, so wie du es sagst. Braucht ein Chat eine Erinnerung, geht dieser Teil mit deiner Frage an den Modellanbieter (OpenAI oder Google) — der Anbieter kann dich dann über Chats hinweg an Fakten wie „lebt in Barcelona, hat zwei Kinder, fährt einen Porsche“ wiedererkennen. Von tokumai erfährt er trotzdem nie, wer du bist: nicht deine IP, dein Konto oder deine Zahlung. Echte Namen, Adressen, Ausweis- und Kartennummern lässt du besser weg; tokumai weist dich darauf hin, wenn du sie eintippst.",
     "palace.optin.phrase": "Deine Wiederherstellungsphrase öffnet jetzt auch alle deine Erinnerungen. Bewahre sie sicher auf.",
     "palace.optin.on": "Einschalten",
     "palace.optin.local": "Nur dieses Gerät",
@@ -231,6 +233,8 @@ const STRINGS = {
     "palace.pii.kind.iban": "IBAN",
     "palace.pii.kind.card": "Kartennummer",
     "palace.pii.kind.birthdate": "Geburtsdatum",
+    "palace.pii.kind.id": "Ausweis- oder Sozialversicherungsnummer",
+    "palace.pii.kind.phrase": "Wiederherstellungsphrase",
   },
 };
 
