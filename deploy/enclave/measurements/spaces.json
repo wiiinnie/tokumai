@@ -1,0 +1,19 @@
+{
+  "tag": "spaces",
+  "commit": "a9307d6b819fc4c3cd894d4214a6ca1b3edddc6c",
+  "dirty": false,
+  "built": "2026-11-25T19:23:59Z",
+  "features": "nitro",
+  "strip": "symbols",
+  "debuginfo": "0",
+  "platform": "linux/arm64",
+  "base_images": [
+    "rust@sha256:2775a09d208ff0d7c1f50490c45b62db929e87ba1dcbc3f2132ac71a704bcdd3",
+    "gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa"
+  ],
+  "nitro_cli": "1.5.0",
+  "nitro_cli_host": "amazonlinux@sha256:74c545e3e04db388b00bd31d7cc5640d4e9c12058a6d72af938d113da3c82893",
+  "pcr0": "098cc080bf82508186feb9b2d0df4ba6620288725660774968047c52bd931b11d177e9a5afe03a9c5e98b09ec1355057",
+  "pcr1": "3b4a7e1b5f13c5a1000b3ed32ef8995ee13e9876329f9bc72650b918329ef9cf4e2e4d1e1e37375dab0ba56ba0974d03",
+  "pcr2": "938376b563b4b6d2215641daea1d8d82d6a73a4977c84a18685fb86ab37c6aad5014eeec75bd15af0a84e6e153a07eb6"
+}

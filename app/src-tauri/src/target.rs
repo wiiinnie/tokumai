@@ -36,6 +36,14 @@ const RELEASE_ENCLAVE: Option<&str> = Some(concat!(
     "GPscM2poKqpkHdDD3JPGEHiLHufBNRtQyLsvjrMUHQ3o.FhmyxZfn6dHvxASzcR44foa2TjMrCHmm8sQJziAQD3ds@6KZ96sPW6BBcgmghYb7c7BtCXgAEr1nmwnJzzRsszyhe"
 ));
 const RELEASE_MEASUREMENTS: &[&str] = &[
+    // tokumai-spaces-sandbox — the read_memory instruction without placeholders, and
+    // asking the model neither to describe how the memory is filed nor to claim it has
+    // saved something (deploy/enclave/measurements/spaces-sandbox.json); sandbox receipts
+    "9fc700fc6f25010a72f1d7094066d6eeda7632be77a525abd6f177e96b59804c7f304977b9ce056c8739600577994a08",
+    // tokumai-spaces — production, the same code without the sandbox feature
+    "098cc080bf82508186feb9b2d0df4ba6620288725660774968047c52bd931b11d177e9a5afe03a9c5e98b09ec1355057",
+    // The two below are what runs until the spaces images are deployed; they leave this
+    // list (and the KMS policy) once those are.
     // tokumai-search-sandbox — the Memory Palace with Gemini's search carried out by the
     // enclave beside read_memory (deploy/enclave/measurements/search-sandbox.json);
     // sandbox receipts
