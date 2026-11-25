@@ -98,6 +98,9 @@
   .routebox .btnrow{margin-top:14px}
   .routebox.bad .t{color:var(--rust)}
   .kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .kv.kvtap{cursor:pointer}
+  .kv .v{min-width:0;text-align:right;overflow-wrap:anywhere}
+  .kv .kvgo{color:var(--muted);margin-left:4px}
   .kv:last-child{border-bottom:none}.kv .k{color:var(--muted)}.kv .v{font-family:var(--mono);font-size:12px;color:var(--bone);text-align:right}
   .kv .v.ok{color:var(--mix)}.kv .v.sig{color:var(--signal)}.kv .v.bad{color:var(--rust)}
   .tl{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.55}.tl b{color:var(--bone);font-weight:600}
@@ -377,11 +380,6 @@
   .path.off .link.mixlink{display:none}
   .path.off .hop.endhop .node{background:var(--muted);border-color:var(--muted)}
   /* Compact entry→exit flag chip — mobile only (desktop shows the full .path route). */
-  .mroute{display:none;align-items:center;justify-content:center;gap:5px;cursor:pointer;
-    background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:0 9px}
-  .mroute:hover{border-color:var(--mix)}
-  .mroute .mrfl{font-size:13px;line-height:1}
-  .mroute .mrar{color:var(--muted);font-family:var(--mono);font-size:11px}
   /* overflow-anchor off: WE own the scroll position (stick-to-bottom follow) —
      the browser's anchoring would recentre on late-loading images instead. */
   .thread{flex:1 1 auto;overflow-y:auto;min-height:0;padding:28px 0;overflow-anchor:none}
@@ -414,20 +412,18 @@
   /* mixnet connecting screen: typed line + blinking cursor (same green as the
      chat status line), then a "stir" transition — scrambled egg style — whisks
      the letters around until they settle into the tokumai logo. */
-  /* connect console: each real step types out, then gets its green ✓; the LAST step
-     (server reachable) holds its cursor until the mixnet is actually up, then draws
-     a success circle + check. min-height reserves the mark's room so nothing shifts. */
-  .empty.connecting .cons{font-family:var(--mono);font-size:15px;line-height:2.0;text-align:left;width:max-content;max-width:100%;min-height:236px}
-  .empty.connecting .cons .ln{white-space:pre;color:var(--muted)}
-  .empty.connecting .cons .ln.done{color:var(--bone)}
-  .empty.connecting .cons .ln .ok{color:var(--mix);margin-left:10px}
-  .empty.connecting .cons .cur{display:inline-block;width:8px;height:16px;background:var(--mix);margin-left:2px;vertical-align:-2px;animation:cblink 1s steps(1) infinite}
+  /* The start: the mark stands where it stays, as an outline that fills from the bottom
+     while the connection is made (the level is set by the script, from the real steps);
+     full, the outline goes and the tiles come. Name and tagline stand from the start. */
+  .blogo .ol .bl,.blogo .ol .ba{fill:none;stroke-width:1.1}
+  .blogo .ol .bl{stroke:var(--bone);opacity:.55}
+  .blogo .ol .ba{stroke:var(--mix);opacity:.8}
+  .blogo .ol{transition:opacity .4s ease}
+  .empty:not(.booting) .blogo .ol{opacity:0}
+  .empty .starttiles{transition:opacity .45s ease}
+  .empty.booting .starttiles{opacity:0;pointer-events:none}
   @keyframes cblink{50%{opacity:0}}
-  .empty.connecting .cons .donemark{width:64px;height:64px;margin:22px auto 0;display:block;overflow:visible}
-  .empty.connecting .cons .donemark circle{fill:none;stroke:var(--mix);stroke-width:3.5;stroke-dasharray:145;stroke-dashoffset:145;animation:dmc .5s ease forwards}
-  .empty.connecting .cons .donemark path{fill:none;stroke:var(--mix);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:34;stroke-dashoffset:34;animation:dmk .32s .55s ease forwards}
   @keyframes dmc{to{stroke-dashoffset:0}} @keyframes dmk{to{stroke-dashoffset:0}}
-  @media (prefers-reduced-motion: reduce){ .empty.connecting .cons .donemark circle,.empty.connecting .cons .donemark path{stroke-dashoffset:0!important} }
   .empty .scramble{font-family:var(--display);font-weight:600;font-size:44px;letter-spacing:.005em;color:var(--bone);min-height:1.1em;line-height:1;white-space:nowrap}
   .empty .scramble .ch{display:inline-block;white-space:pre;will-change:transform}
   .empty .scramble .src{color:var(--mix)}
@@ -489,15 +485,22 @@
   .costaudit.bad{color:var(--rust);opacity:1;font-weight:700}
   .sizenote{font-family:var(--mono);font-size:11px;color:var(--bone);opacity:.7;margin-top:8px;letter-spacing:.02em}
   /* ---- the Memory Palace ---- */
-  .palind{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--bone);cursor:pointer;flex:0 0 auto;padding:0}
+  .palind{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;box-sizing:border-box;flex:0 0 166px;width:166px;height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--bone);cursor:pointer;font-family:var(--mono);font-size:11.5px;text-align:left}
+  .palind .pi-ic{position:relative;display:flex;flex:0 0 auto}
+  .palind .pi-lab{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .palind.none{color:var(--muted)}
   .palind:hover{border-color:var(--mix)}
   .palind.locked{opacity:.45}
-  .palind .pi-mark{position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;border-radius:7px;font-size:9px;line-height:14px;text-align:center;font-family:var(--mono);color:var(--bone);background:transparent}
-  .palind.syncing::after{content:"";position:absolute;inset:-3px;border-radius:11px;border:2px solid transparent;border-top-color:var(--mix);animation:palspin 1s linear infinite}
-  @keyframes palspin{to{transform:rotate(360deg)}}
-  .palind.up_to_date .pi-mark{background:var(--mix);transition:opacity .6s}
-  .palind.up_to_date.faded .pi-mark{opacity:0}
-  .palind.pending_upload .pi-mark{min-width:8px;width:8px;height:8px;right:-2px;bottom:-2px;background:var(--signal)}
+  /* Three states the person should tell apart at a glance: in step — the brain white,
+     a purple check at it; syncing — the brain itself pulses from white to purple and
+     back, with no mark, the frame still; something waits for the next session — the
+     brain white, a small purple "!" at it. (A failure is a red "!", offline and
+     this-device-only a quiet mark.) */
+  .palind .pi-mark{position:absolute;right:-6px;bottom:-5px;min-width:14px;height:14px;border-radius:7px;font-size:10px;font-weight:700;line-height:14px;text-align:center;font-family:var(--mono);color:#fff;background:transparent}
+  .palind.up_to_date .pi-mark{background:var(--mix)}
+  .palind.syncing .pi-ic svg{animation:palpulse 1.4s ease-in-out infinite}
+  @keyframes palpulse{0%,100%{color:var(--bone);filter:none}50%{color:var(--mix);filter:drop-shadow(0 0 4px rgba(122,95,255,.8))}}
+  .palind.pending_upload .pi-mark{background:var(--mix)}
   .palind.offline .pi-mark,.palind.local_only .pi-mark{background:var(--surface);border:1px solid var(--line);color:var(--muted)}
   .palind.error .pi-mark{background:var(--rust)}
   .palline{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin:0 2px 8px;display:flex;gap:10px;align-items:center}
@@ -534,7 +537,21 @@
   #palBody input[type=number]{background:var(--surface-2);color:var(--bone);border:1px solid var(--line);border-radius:7px;padding:3px 6px;font-family:var(--mono);font-size:12px}
   .memused{margin-top:8px;font-size:12px;color:var(--muted)}
   .memused summary{cursor:pointer;font-family:var(--mono);font-size:11px}
-  .piirow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .pallog{border-top:1px solid var(--line);padding:8px 2px}
+  .pallog .pl-h{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:2px}
+  .pallog .chg{display:flex;gap:10px;align-items:flex-start;padding:3px 0;font-size:13px}
+  .pallog .chg .k{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;min-width:62px;color:var(--muted);padding-top:2px}
+  .pallog .chg .k.add{color:var(--signal)} .pallog .chg .k.delete{color:var(--rust)}
+  .pallog .chg .was{text-decoration:line-through;opacity:.6;display:block}
+  .palnote{margin:0 2px 12px;padding:9px 12px;border:1px solid var(--mix);border-radius:10px;font-size:13px;color:var(--bone)}
+  .memused pre{white-space:pre-wrap;font-family:var(--body);font-size:12px;margin:3px 0 8px;padding:6px 9px;border-left:2px solid var(--line);color:var(--bone);opacity:.85}
+  .memused .mu-f{font-family:var(--mono);font-size:11px;margin-top:7px}
+  .sprow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:11px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--bone);font-size:14px;font-family:var(--body);cursor:pointer;text-align:left}
+  .sprow.sel{border-color:var(--mix)}
+  .sprow small{color:var(--muted);font-family:var(--mono);font-size:10.5px;text-align:right}
+  .palspace{margin:18px 2px 8px;display:flex;gap:8px;align-items:center}
+  .palspace b{font-size:15px}
+  .palmove{font-family:var(--mono);font-size:10px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 2px;max-width:70px}
   .sizenote.rust{color:var(--rust);opacity:1;font-size:12px;line-height:1.5}
   .msg.err .body{color:var(--rust)}
   .msg .body a.alink{color:var(--signal);text-decoration:underline;text-underline-offset:2px;word-break:break-all;cursor:pointer}
@@ -953,12 +970,11 @@
   .titlebar[data-tauri-drag-region] > .env{pointer-events:auto}
 
   /* ---------- boot splash (phones only — see the script below the styles) ----------
-     Pure splash until the wordmark has settled (+2s): the chrome is invisible
-     but keeps its layout, so the centred connecting/scramble screen never
-     jumps — then everything fades in together. The class is set on <html>
+     Mark, name and tagline alone until the connection stands: the chrome is invisible
+     but keeps its layout, so nothing jumps — then everything fades in around them. The class is set on <html>
      before first paint and removed by endBoot(). */
   html.boot .titlebar,html.boot .rail,html.boot .topbar,html.boot .composer{opacity:0;pointer-events:none}
-  .titlebar,.rail,.topbar,.composer{transition:opacity .6s ease}
+  .titlebar,.rail,.topbar,.composer{transition:opacity .45s ease}
 
   /* ---------- mobile (≤700px): phone layout, additive only ----------
      The desktop rail becomes an off-canvas drawer (hamburger in the title
@@ -989,12 +1005,21 @@
     .rail .newbtn,.rail .importbtn,.ticket .refill{min-height:44px}
     .ticket{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
     .topbar{padding:8px 12px;gap:10px;align-items:stretch}   /* model + route boxes equal height */
-    .model{flex:1 1 auto;min-width:0;display:flex}
-    .model .sel{min-height:44px;flex:1}
+    .model{flex:1 1 0;min-width:0;display:flex}
+    .model .sel{min-height:44px;flex:1;min-width:0}
+    /* The palace's state and the chat's Space: beside the model, as tall as it. */
+    .palind{height:auto;align-self:stretch;border-radius:var(--radius)}
+    /* Beside it the model: its name alone, in the middle — the price is in the menu. */
+    .model .sel{justify-content:center;position:relative;padding:8px 24px;text-align:center}
+    .model .sel .vend{display:none}
+    .model .sel .chev{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0}
     .model .sel > div:first-child{min-width:0}
     .model .sel .name,.model .sel .vend{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .mix{flex:0 0 auto;gap:8px;align-items:stretch}
-    .mroute{display:flex}   /* the compact entry→exit flag chip (path is hidden on mobile) */
+    .mix{display:none}      /* the hop diagram is the desktop's */
+    /* Narrow phones (360–375 px): both a little tighter, still side by side and whole. */
+    @media (max-width:379px){ .model .sel{padding:8px 19px} .model .sel .name{font-size:12px} .palind{flex-basis:156px;width:156px;padding:0 9px;gap:7px;font-size:11px} }
+    /* A very small display: one under the other. */
+    @media (max-width:349px){ .topbar{flex-wrap:wrap} .model{flex:1 1 100%} .palind{flex:1 1 100%;width:auto;min-height:40px;justify-content:center} }
     .mfilter{flex-wrap:wrap}
     .menu{left:8px;right:8px}
     .path{display:none} /* the toggle alone carries the mixnet state on phones */
@@ -1172,10 +1197,12 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         </div>
         <div class="menu" id="menu"></div>
       </div>
-      <!-- The Memory Palace's sync state (§8a): quiet, never blocking. Tap → the palace. -->
+      <!-- The Memory Palace in one button: the brain with its sync state (✓ in step, ! waiting,
+           the frame pulsing while it syncs) and the memory this chat is in. Always the same
+           width, so the model beside it never changes size. Tap → choose, and on to the palace. -->
       <button class="palind" id="palInd" data-click="palaceIndTap" style="display:none" aria-label="Memory Palace">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>
-        <span class="pi-mark" id="palIndMark"></span>
+        <span class="pi-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg><span class="pi-mark" id="palIndMark"></span></span>
+        <span class="pi-lab" id="spaceChip"></span>
       </button>
       <div class="mix">
         <div class="path off" id="path">
@@ -1192,9 +1219,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
           <div class="hop mixhop pick" id="exitHop" data-click="showExitInfo" title="the enclave's gateway"><span class="node"></span><span class="cap">exit</span><span class="gw" id="exitGw"></span></div>
           <div class="link"></div>
           <div class="hop endhop"><span class="node"></span><span class="cap">model</span></div>
-        </div>
-        <div class="mroute" id="mroute" data-click="openEntryPicker" title="entry gateway — tap to change">
-          <span class="mrfl" id="mEntryFlag">🛰</span><span class="mrar">→</span><span class="mrfl" id="mExitFlag">🛰</span>
         </div>
       </div>
     </div>
@@ -1284,16 +1308,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   </div>
 </div>
 
-<!-- The personal-information assistant (§7). -->
-<div class="scrim" id="piiScrim" data-click="__backdrop__" data-close="piiCancel">
+<!-- Which Space this chat is in — or none. Built by openSpacePick(). -->
+<div class="scrim" id="spaceScrim" data-click="__backdrop__" data-close="closeSpacePick">
   <div class="modal">
-    <div class="mh"><span class="ttl">⚠ <b id="piiTitle"></b></span><span class="x" data-click="piiCancel">✕</span></div>
-    <div class="mb" id="piiBody"></div>
-    <div class="mf"><button class="btn" id="piiAsIs" data-click="piiDecide" data-args="&quot;asis&quot;"></button><button class="btn primary" id="piiAnon" data-click="piiDecide" data-args="&quot;anon&quot;"></button></div>
+    <div class="mh"><span class="ttl"><b id="spaceTitle"></b></span><span class="x" data-click="closeSpacePick">✕</span></div>
+    <div class="mb" id="spaceBody"></div>
   </div>
 </div>
 
-<!-- A yes/no for what cannot be undone (delete everything, export in the clear). -->
+<!-- A yes/no for what cannot be undone or should be heard first (delete everything, export in the clear, change a running chat's Space). -->
 <div class="scrim" id="palConfirmScrim" data-click="__backdrop__" data-close="palConfirmNo">
   <div class="modal">
     <div class="mh"><span class="ttl">⚠ <b id="palConfirmTitle"></b></span></div>
@@ -1420,7 +1443,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       <div class="mland">
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="appearance" data-title="Appearance"><span class="ic c-appear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span><span class="tx"><b>Appearance</b><small>Theme for the whole app</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="net" data-title="Network &amp; Privacy"><span class="ic c-net"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg></span><span class="tx"><b>Network &amp; Privacy</b><small>Speed, battery, cover traffic</small></span><span class="chev">›</span></div>
-        <div class="catrow" data-click="openPalace"><span class="ic c-palace"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg></span><span class="tx"><b>Memory Palace</b><small>Encrypted memory, personal-info check</small></span><span class="chev">›</span></div>
+        <div class="catrow" data-click="openPalace"><span class="ic c-palace"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg></span><span class="tx"><b>Memory Palace</b><small>Encrypted memory, personal-info check</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="eff" data-title="Efficiency"><span class="ic c-eff"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.5 15.5M20 20L8.5 8.5"></path></svg></span><span class="tx"><b>Efficiency</b><small>Trim tokens, save credit</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="general" data-title="General"><span class="ic c-gen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></span><span class="tx"><b>General</b><small>Typing, tutorial</small></span><span class="chev">›</span></div>
         <div class="catrow" data-click="navPage" data-click-pass="this" data-page="about" data-title="About"><span class="ic c-net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"></circle></svg></span><span class="tx"><b>About</b><small>Version, who runs this, support</small></span><span class="chev">›</span></div>
@@ -1734,8 +1757,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   import { Backend, isTauri } from "./backend.js";
   import { formatToku, formatTokens, billingNotes, billingDetail } from "./billing.js";
   import { pruneMessages, PRUNE_DEFAULTS } from "./prune.js";
-  import { buildIndex, toolResult, pendingTurns, worthExtracting, extractionMessages, parseExtraction, groupDiff, inverseOps, ago as palAgo, PALACE_DEFAULTS, MAX_READS } from "./palace.js";
-  import { detectPII, redact as piiRedact, anonymizeKnown, deanonymize, PII_DEFAULTS } from "./pii.js";
+  import { buildIndex, toolResult, pendingTurns, worthExtracting, extractionMessages, parseExtraction, groupDiff, inverseOps, ago as palAgo, PALACE_DEFAULTS, BATCH_CHARS, batchOf, MAX_READS, GENERAL, CONFIDENTIAL, spaceOf, spaceIdFor, filesFor, switchVerdict } from "./palace.js";
   import { t } from "./i18n.js";
 
   // --- app state (mirrors what the backend reports; the backend is the truth) ---
@@ -1854,7 +1876,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // before the catalogue arrived ("No image model on this server" on a server that
       // has one — 2026-09-29, after a restore). Redrawn here, where the catalogue lands,
       // and only if they are on screen: the connecting animation is left alone.
-      if(messages.length===0 && document.querySelector("#thread .starttiles")){ const t=$("thread"); if(t) t.innerHTML=emptyLogoHTML(); }
+      if(messages.length===0 && document.querySelector("#thread .starttiles") && !document.querySelector("#thread .empty.booting")){ const t=$("thread"); if(t) t.innerHTML=emptyLogoHTML(); }
       if(!models.length){
         $("mName").textContent = account ? "no models yet" : "create an account";
         $("mVend").textContent = account ? "connecting to the enclave" : "Account & recovery";
@@ -2262,7 +2284,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         <div class="session ${current&&s.id===current.id?'active':''}" data-click="openSession" data-id="${escAttr(s.id)}" data-click-pass="id">
           <span class="t">${esc(s.title)}</span>
           <span class="m"><span class="lock">◆</span> ${s.count} msgs</span>
-          <span class="exp" title="${escAttr(t("palace.menu.save"))}" data-click="rememberSession" data-id="${escAttr(s.id)}" data-click-pass="id" data-stop="1"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
+          <span class="exp" title="${escAttr(t("palace.menu.save"))}" data-click="rememberSession" data-id="${escAttr(s.id)}" data-click-pass="id" data-stop="1"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg></span>
           <span class="del" title="Delete" data-click="deleteSession" data-id="${escAttr(s.id)}" data-click-pass="id" data-stop="1">✕</span>
         </div>
       </div>`).join("");
@@ -2417,15 +2439,16 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(messages.length===0){
       const nav=$("qnav"); if(nav) nav.style.display="none";   // no questions → hide ↑/↓
       t.classList.add("threadEmpty");
-      // App is still dialing into the mixnet → show a typed "Connecting…" line
-      // with a blinking cursor (built ONCE; repeated renders leave it running).
-      if(mixOn && !mixConnected){
-        if(!t.querySelector(".empty.connecting")){ t.innerHTML=emptyConnectingHTML(); startConnType(); }
+      // The app's first connection is being made → the start screen whose mark fills up
+      // (built ONCE; repeated renders leave it running). A later reconnect keeps the
+      // ordinary empty screen: the title bar says how the route stands.
+      if(mixOn && !mixConnected && !everConnected){
+        if(!t.querySelector(".empty.booting")){ t.innerHTML=emptyLogoHTML(true); bootStart(); }
         return;
       }
-      stopConnType();
+      bootStop();
       t.innerHTML=emptyLogoHTML();
-      endBoot(600);                            // direct path: no scramble, short hold
+      endBoot(0);                              // connected already: nothing to wait for
       return;
     }
     t.classList.remove("threadEmpty");
@@ -2584,14 +2607,12 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     }
     const cursor='<span class="cursor"></span>';
     const mixphase='<span id="mixphase" class="mixphase">'+mixPhaseHTML()+'</span>';
-    // The answer speaks in placeholders ([EMPLOYER_1]); on this device it reads with the
-    // real words put back (§7). The mapping never left the device.
-    const shown = m.role==='ai' ? deanonymize(m.text, palMapping(current)) : m.text;
+    const shown = m.text;
     const text = m.role==='ai'
       ? mdHtml(shown, (m.streaming&&m.text)?cursor:'') + ((m.streaming&&!m.text)?mixphase:'')
       : linkify(esc(shown)) + (m.streaming?(m.text?cursor:mixphase):'');
     const memUsed = (m.role==='ai' && Array.isArray(m.memUsed) && m.memUsed.length)
-      ? `<details class="memused"><summary>${esc(t("palace.used"))}</summary>${m.memUsed.map(x=>esc(x)).join(" · ")}</details>` : '';
+      ? memUsedHtml(m.memUsed) : '';
     const memCost = (m.role==='ai' && typeof m.memToku==="number" && m.memToku>0)
       ? `<div class="sizenote">${esc(t("palace.diff.cost"))} · ${esc(formatToku(m.memToku))} TOKU</div>` : '';
     return text + memUsed + memCost
@@ -2842,12 +2863,18 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   setTimeout(()=>{ if(!bootEnded && !bootTimer) endBoot(0); }, 190000);
 
   // ---------- empty screen: mixnet "connecting" → scramble → logo ----------
-  let connTimer=null;
   // Brand mark — the liquid-gold "whirl" ribbon. Path generated once.
   const RIBBON_D = (function(){ const C=50; const rib=(a,b,t0,t1,w0,w1,steps)=>{ const out=[],inn=[]; for(let i=0;i<=steps;i++){ const f=i/steps,t=t0+(t1-t0)*f,r=a*Math.exp(b*t),th=t,w=w0+(w1-w0)*f; out.push([C+(r+w/2)*Math.cos(th),C+(r+w/2)*Math.sin(th)]); inn.push([C+(r-w/2)*Math.cos(th),C+(r-w/2)*Math.sin(th)]); } let p="M"+out[0][0].toFixed(2)+" "+out[0][1].toFixed(2); for(let i=1;i<out.length;i++)p+="L"+out[i][0].toFixed(2)+" "+out[i][1].toFixed(2); for(let i=inn.length-1;i>=0;i--)p+="L"+inn[i][0].toFixed(2)+" "+inn[i][1].toFixed(2); return p+"Z"; }; return rib(3.2,0.2,0.2*Math.PI,3.5*Math.PI,1.2,13,180); })();
   // Brand mark — the app icon: four redacted lines, readable start in bone, unreadable end in the accent
   // right), theme-aware via CSS classes. This IS the app icon, minus its background.
-  const LOGO_SVG = `<svg class="lmark blogo" viewBox="0 0 100 100" aria-hidden="true"><rect class="bl" x="19" y="28" width="27" height="9" rx="4.5"/><rect class="ba" x="49" y="28" width="31" height="9" rx="4.5"/><rect class="bl" x="25" y="40" width="17" height="9" rx="4.5"/><rect class="ba" x="45" y="40" width="30" height="9" rx="4.5"/><rect class="bl" x="19" y="52" width="36" height="9" rx="4.5"/><rect class="ba" x="58" y="52" width="20" height="9" rx="4.5"/><rect class="bl" x="28" y="64" width="22" height="9" rx="4.5"/><rect class="ba" x="54" y="64" width="26" height="9" rx="4.5"/></svg>`;
+  const LOGO_RECTS = `<rect class="bl" x="19" y="28" width="27" height="9" rx="4.5"/><rect class="ba" x="49" y="28" width="31" height="9" rx="4.5"/><rect class="bl" x="25" y="40" width="17" height="9" rx="4.5"/><rect class="ba" x="45" y="40" width="30" height="9" rx="4.5"/><rect class="bl" x="19" y="52" width="36" height="9" rx="4.5"/><rect class="ba" x="58" y="52" width="20" height="9" rx="4.5"/><rect class="bl" x="28" y="64" width="22" height="9" rx="4.5"/><rect class="ba" x="54" y="64" width="26" height="9" rx="4.5"/>`;
+  // The mark as an outline, and over it the mark itself, shown up to a level: 0 is empty,
+  // 1 is full (the mark's lines lie between y 28 and y 73).
+  const LOGO_TOP = 28, LOGO_BOTTOM = 73;
+  const logoLevelY = (level)=> level >= 1 ? 0 : (LOGO_BOTTOM - (LOGO_BOTTOM - LOGO_TOP) * Math.max(0, level)).toFixed(2);
+  function logoSvg(level){
+    return `<svg class="lmark blogo" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="logoLevel"><rect id="logoLevelRect" x="0" y="${logoLevelY(level)}" width="100" height="100"/></clipPath></defs><g class="ol">${LOGO_RECTS}</g><g clip-path="url(#logoLevel)">${LOGO_RECTS}</g></svg>`;
+  }
   // The start screen: the mark, the promise, and the only question a new user has. The two
   // tiles set the MODE and the model, so "chatbot" and "imagegen" never have to be learned.
   // The mixnet line used to sit at the bottom; that strip is spoken for once the app is in
@@ -2857,15 +2884,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     text: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"></path><path d="M8.5 11h7M8.5 14.5h4"></path></svg>`,
     image: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"></rect><circle cx="8.5" cy="10" r="1.6"></circle><path d="M3.5 17l5-5 4.5 4.5L16 14l4.5 4.5"></path></svg>`,
   };
-  function emptyLogoHTML(){
+  function emptyLogoHTML(booting){
     const hasImage = models.some(m=>(m.kind||"text")==="image");
-    const tiles = `<div class="starttiles fadein">
+    const tiles = `<div class="starttiles">
       <button type="button" class="stile${modelKind!=="image"?" on":""}" data-click="startMode" data-args="&quot;text&quot;">
         ${START_ICON.text}<b>Ask a question</b><span>Writing, code, translation, thinking out loud.</span></button>
       <button type="button" class="stile${modelKind==="image"?" on":""}${hasImage?"":" dis"}" data-click="startMode" data-args="&quot;image&quot;">
         ${START_ICON.image}<b>Create an image</b><span>${hasImage?"From a description, in seconds.":"No image model on this server."}</span></button>
     </div>`;
-    return `<div class="empty"><div class="logo">${LOGO_SVG}</div><div class="mark fadein">tokum<b>ai</b></div><p class="fadein">Ask anything. Nobody can tie the question to you.</p>${tiles}</div>`;
+    return `<div class="empty${booting?" booting":""}"><div class="logo">${logoSvg(booting ? boot.level : 1)}</div><div class="mark">tokum<b>ai</b></div><p>Ask anything. Nobody can tie the question to you.</p>${tiles}</div>`;
   }
   // A tile picks the cheapest model of that kind — the same default the app already starts
   // with — and puts the caret in the composer. Nothing is sent yet.
@@ -2880,103 +2907,88 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const el=$("input"); if(el) el.focus();
   }
 
-  function emptyConnectingHTML(){
-    return `<div class="empty connecting"><div class="cons" id="connCons"></div></div>`;
-  }
-  // One line, while the connection is made, ticked when it is up.
-  //
-  // It used to name each step as it started — directory, keys, cover, proof — which was
-  // honest but is no longer worth the screen: the connect takes about two seconds now, so
-  // the steps went by faster than they could be read, and the chats and models were
-  // already standing behind an overlay still narrating them. What a person needs to know
-  // is whether they are connected; the steps are in the route sheet for when they are not.
-  const CONN_STEPS = ["Connecting to tokumai"];
-  // Every real step keeps that one line alive; only "ready" ticks it.
-  const CONN_OF_STEP = { directory:0, gateway:0, cover:0, proof:0 };
-  // Nothing is held back: if the connection is already up, the line finishes at once and
-  // ticks. An animation that outlives what it describes is a waiting room, not a report.
-  const CONN_MIN_MS = 0;
-  // Just long enough for the tick to register as an answer rather than a flicker.
-  const CONN_DONE_MS = 450;
   const DONE_MARK_SVG = '<svg class="donemark" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15 27 L23 35 L37 18"/></svg>';
-  let connState = { timers:[], seq:0, lines:[], at:-1, want:-1, advancing:false, done:false };
-  function stopConnType(){ connState.timers.forEach(clearTimeout); connState.timers=[]; connState.seq++; connState.lines=[]; connState.at=-1; connState.want=-1; connState.advancing=false; connState.done=false; }
-  // Type each step, ✓ as it lands. The final step (server reachable) keeps its cursor
-  // until the mixnet is ACTUALLY up (mixConnected) — so the last ✓ + success mark is
-  // gated on the real connection, not a timer. Paced for readability either way.
-  function startConnType(){
-    stopConnType(); connState.seq++;
-    const host=document.getElementById("connCons"); if(!host) return;
-    host.innerHTML=""; connState.lines=[]; connState.at=-1; connState.want=-1; connState.advancing=false; connState.done=false;
-    connStep(0);                      // the first step is under way before Rust says so
+  // ---- the start: the mark fills up as the connection is made
+  //
+  // The level shows how far the connection is, by time: each real step (Rust says when
+  // one begins) has the share of the mark that it had of the LAST start's time, so the
+  // level rises evenly whichever step is the slow one — the first version gave every step
+  // a fixed quarter, and the one slow step crawled through the bottom line while the
+  // rest shot past (2026-11-25). Within a step the level rises at the pace that step
+  // took last time and waits at the step's end until the next has really begun; what is
+  // shown eases towards that, so nothing jumps. Nothing is held back: the moment the
+  // connection stands the mark is full and the app fades in.
+  const BOOT_KEY = "scrai.boot.ms";
+  const BOOT_ORDER = ["directory", "gateway", "cover", "proof"];
+  const BOOT_USUAL = { directory:1500, gateway:2500, cover:800, proof:2500 };   // ms, until a start has been timed
+  const BOOT_REACH = 0.95;      // how far the steps take the level; the rest is "connected"
+  const BOOT_FULL_MS = 220;     // the last of the level, once connected
+  var boot = { on:false, done:false, step:"", at:0, level:0, aim:0, raf:0, usual:{}, span:{}, took:{} };
+  function bootStart(){
+    bootStop();
+    let kept = {};
+    try{ kept = JSON.parse(localStorage.getItem(BOOT_KEY)||"{}") || {}; }catch(_){}
+    boot.usual = {};
+    for(const k of BOOT_ORDER){ const v = Number(kept[k]); boot.usual[k] = Number.isFinite(v) && v >= 0 && v < 120000 ? v : BOOT_USUAL[k]; }
+    // Each step's part of the mark: its part of the time.
+    const total = BOOT_ORDER.reduce((n,k)=>n + Math.max(boot.usual[k], 1), 0);
+    let from = 0; boot.span = {};
+    for(const k of BOOT_ORDER){ const to = from + BOOT_REACH * Math.max(boot.usual[k], 1) / total; boot.span[k] = [from, to]; from = to; }
+    Object.assign(boot, { on:true, done:false, step:"", level:0, aim:0, took:{} });
+    bootStep(BOOT_ORDER[0]);          // the first step is under way before Rust says so
+    boot.raf = requestAnimationFrame(bootFrame);
   }
-  /// A real step started: show its line as soon as the one before it has had its time.
-  function connStep(n){
-    if(!document.getElementById("connCons") || n>=CONN_STEPS.length) return;
-    connState.want = Math.max(connState.want, n);
-    connAdvance();
+  function bootStop(){ boot.on = false; cancelAnimationFrame(boot.raf); }
+  /// A real step began.
+  function bootStep(step){
+    if(!boot.on || boot.done || !(step in boot.span) || step === boot.step) return;
+    const now = performance.now();
+    if(boot.step) boot.took[boot.step] = now - boot.at;
+    boot.step = step; boot.at = now;
   }
-  function connAdvance(){
-    if(connState.advancing || connState.at>=connState.want) return;
-    const my=connState.seq, next=connState.at+1, cur=connState.lines[connState.at];
-    const wait = cur ? Math.max(0, CONN_MIN_MS - (Date.now()-cur.at)) : 0;
-    connState.advancing = true;
-    connState.timers.push(setTimeout(()=>{
-      if(my!==connState.seq) return;
-      connState.advancing = false;
-      connFinishLine(connState.at);
-      connOpenLine(next);
-      connState.at = next;
-      connAdvance();
-      if(connState.done) connFinish();
-    }, wait));
+  function bootFrame(now){
+    if(!boot.on) return;
+    if(boot.done){
+      boot.aim = 1;
+      boot.level = Math.min(1, boot.from + (1 - boot.from) * (now - boot.at) / BOOT_FULL_MS);
+    } else {
+      const [from, to] = boot.span[boot.step];
+      const f = Math.min(1, (now - boot.at) / Math.max(boot.usual[boot.step], 1));
+      boot.aim = Math.max(boot.aim, from + (to - from) * f);
+      boot.level += (boot.aim - boot.level) * 0.12;      // eased: a step that came early is caught up with, not jumped to
+    }
+    const r = document.getElementById("logoLevelRect");
+    if(r) r.setAttribute("y", logoLevelY(boot.level));
+    if(boot.done && boot.level >= 1){ boot.on = false; finishLogo(); return; }
+    boot.raf = requestAnimationFrame(bootFrame);
   }
-  function connOpenLine(i){
-    const host=document.getElementById("connCons"); if(!host || connState.lines[i]) return;
-    const ln=document.createElement("div"); ln.className="ln";
-    const tx=document.createElement("span"), cur=document.createElement("span"); cur.className="cur";
-    ln.appendChild(tx); ln.appendChild(cur); host.appendChild(ln);
-    const l={ ln, tx, cur, text:CONN_STEPS[i]+"…", c:0, at:Date.now() };
-    connState.lines[i]=l;
-    const my=connState.seq;
-    (function type(){
-      if(my!==connState.seq || connState.lines[i]!==l) return;
-      if(l.c<l.text.length){ l.tx.textContent+=l.text[l.c++]; connState.timers.push(setTimeout(type,22)); }
-    })();
-  }
-  /// A finished step: the rest of its text at once, then the tick.
-  function connFinishLine(i){
-    const l=connState.lines[i]; if(!l || l.ticked) return;
-    l.ticked=true; l.tx.textContent=l.text;
-    if(l.cur) l.cur.remove();
-    const ok=document.createElement("span"); ok.className="ok"; ok.textContent="✓";
-    l.ln.appendChild(ok); l.ln.classList.add("done");
-  }
-  /// Everything is up. Show whatever is left, let the last line have its time, then the
-  /// success mark and the logo.
-  function connFinish(){
-    const host=document.getElementById("connCons"); if(!host){ scrambleToLogo(); return; }
-    connState.done = true;
-    connStep(CONN_STEPS.length-1);
-    if(connState.at < CONN_STEPS.length-1 || connState.advancing) return;   // connAdvance calls back
-    const last=connState.lines[connState.at], my=connState.seq;
-    const wait = last ? Math.max(0, CONN_MIN_MS - (Date.now()-last.at)) : 0;
-    connState.timers.push(setTimeout(()=>{
-      if(my!==connState.seq) return;
-      connFinishLine(CONN_STEPS.length-1);
-      if(!host.querySelector(".donemark")){ const mk=document.createElement("div"); mk.innerHTML=DONE_MARK_SVG; host.appendChild(mk.firstElementChild); }
-      connState.timers.push(setTimeout(()=>{ if(my===connState.seq && document.getElementById("connCons")) scrambleToLogo(); }, CONN_DONE_MS));
-    }, wait));
+  /// The connection stands: the mark fills to the top, then the app comes in. How long
+  /// each step took is kept for the next start (half the old, half the new: one odd
+  /// start does not turn the picture over).
+  function bootFinish(){
+    if(!boot.on){ finishLogo(); return; }
+    if(boot.done) return;
+    const now = performance.now();
+    if(boot.step) boot.took[boot.step] = now - boot.at;
+    const keep = {};
+    for(const k of BOOT_ORDER) keep[k] = Math.round(k in boot.took ? (boot.usual[k] + boot.took[k]) / 2 : boot.usual[k] / 2);
+    try{ localStorage.setItem(BOOT_KEY, JSON.stringify(keep)); }catch(_){}
+    boot.done = true; boot.at = now; boot.from = boot.level;
   }
 
-  // Connected → show the static tokumai logo. No scramble/churn — straight to the mark.
-  function scrambleToLogo(){ stopConnType(); finishLogo(); }
+  // Connected → the start screen becomes the empty screen, in place: the mark is full,
+  // the tiles and the chrome fade in around it. Nothing is rebuilt, so nothing jumps.
   function finishLogo(){
+    bootStop();
     const t=$("thread");
-    if(messages.length!==0) return;            // a message arrived mid-animation
+    if(messages.length!==0) return;            // a message arrived meanwhile
     t.classList.add("threadEmpty");
-    t.innerHTML=emptyLogoHTML(true);           // static tokumai logo, tagline fades in
-    endBoot(800);
+    const e = t.querySelector(".empty.booting");
+    if(e){
+      const r = document.getElementById("logoLevelRect"); if(r) r.setAttribute("y", "0");
+      e.classList.remove("booting");
+    } else t.innerHTML=emptyLogoHTML();
+    endBoot(0);
     // Tutorial first (only after the app has loaded); terms come after — either when the
     // tutorial is dismissed (tutClose arms the gate) or, if no tutorial, right now.
     if(!maybeShowTutorial()) armTermsGate();
@@ -3001,9 +3013,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // A restored thread shows no connect animation, so gate terms on the raw connect event.
     if(messages.length!==0){ if(mixConnected && !wasConnected) armTermsGate(); return; }
     if(mixConnected && !wasConnected){
-      // Connected for real: finish the console (it stamps the last tick and draws the
-      // success mark), or go straight to the logo when there is no console.
-      if(document.getElementById("connCons")) connFinish(); else scrambleToLogo();
+      // Connected for real: the start screen's mark fills to the top and the app comes
+      // in — or straight to the empty screen when the start screen is not showing.
+      bootFinish();
     }
     else if(!mixConnected && wasConnected){ renderThread(); }     // dropped → connecting
   }
@@ -3061,7 +3073,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!mixSecTimer) mixSecTimer=setInterval(paintMixPhase, 1000);
   }
   // A status line that is not one of the two steps (§8): the Memory Palace's — "Model is
-  // requesting memory: Work", "Sending memory to the model (anonymized)", "Using memory
+  // requesting memory: Work", "Sending memory to the model", "Using memory
   // from this device (sync in progress)". Typed out like the others; the step counter is
   // left where it is, so the real lifecycle still only moves forward.
   function setMixText(word){
@@ -3103,13 +3115,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // it isn't truly running elsewhere yet). Switching now would orphan its reply and lose
     // the conversation — block until it lands. See also updateSendEnabled's `busy` gate.
     if(busy){ setStatus("wait for the current answer to finish before starting a new chat"); return; }
-    palLeave(current);                 // the chat being left: anything worth remembering (§6.1)
-    clearImage(); editTarget=null; current=newSession(); messages=current.messages; pinQuestion=false; followStream=true; renderSessions(); renderThread(); $("input").focus();
+    // A new chat is in General (with the palace on): Confidential is the person's choice, each time.
+    clearImage(); editTarget=null; current=newSession(); messages=current.messages; pinQuestion=false; followStream=true; renderSessions(); renderThread(); renderSpaceChip(); $("input").focus();
+    palLookBack(current.id);           // the chat just left: anything worth remembering, while the next question is typed
   }
   async function openSession(id){
     if(busy){ setStatus("wait for the current answer to finish before switching chats"); return; }
     const s = await Vault.load(id); if(!s) return;
-    if(current && current.id!==id) palLeave(current);
+    if(palPlainSession(s)) Vault.save(s).catch(()=>{});
+    const left = current && current.id!==id;
     clearImage();   // an un-sent attachment belongs to the chat you're leaving — drop it
     editTarget=null;
     current=s; messages=current.messages; pinQuestion=false; followStream=true;
@@ -3118,7 +3132,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const lastUsed=[...messages].reverse().find(m=>m.role==="ai" && m.model && modelByName(m.model));
     const want = lastUsed ? modelByName(lastUsed.model) : (s.model ? modelByName(s.model) : null);
     if(want && want.model!==currentModel) chooseModel(want);
-    renderSessions(); renderThread();
+    renderSessions(); renderThread(); renderSpaceChip();
+    if(left) palLookBack(id);
   }
   async function deleteSession(id){
     await Vault.remove(id);
@@ -3173,7 +3188,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // "server" reads as a liveness check here (the boot animation keeps "Connecting to
   // tokumai server"): the step sends a tiny ping through the mixnet and waits for
   // the answer — "reuse" narrates the fast path where the live route is kept as-is.
-  // Named outright, not by their place in CONN_STEPS — which is one line now, and an
+  // Named outright, not by their place in a list of steps — which the start screen no longer has, and an
   // index past its end showed "undefined…".
   const PHASE_LABEL = { directory:"Fetching the gateway directory", gateway:"Connecting to entry gateway", cover:"Activating cover traffic", proof:"Verifying tokumai enclave", check:"Checking the route", reuse:"Route is up — reusing it" };
   let routeTitle = "";                          // "" → default "Reconnecting to the mixnet"
@@ -3269,10 +3284,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // directory (cold cache only) · keys · client · gateway · cover · server · online | failed.
   function onMixnetPhase(p){
     if(!p) return;
-    // The first connect belongs to the boot animation: its lines follow these same steps.
+    // The first connect belongs to the start screen: its mark fills by these same steps.
     if(!everConnected){
-      if(p.step==="ready") connFinish();
-      else if(p.step in CONN_OF_STEP) connStep(CONN_OF_STEP[p.step]);
+      if(p.step==="ready") bootFinish();
+      else bootStep(p.step);
       return;
     }
     switch(p.step){
@@ -3393,8 +3408,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     b.innerHTML = `<p class="pagelead">Everything you send is routed through the Nym mixnet. This is where the connection stands right now.</p>
       <div class="mprow" style="padding:4px 13px">
         <div class="kv"><span class="k">Status</span><span class="v ${stCls}">${esc(stTxt)}</span></div>
-        <div class="kv"><span class="k">Entry gateway</span><span class="v">${esc((flagOf(eg&&eg.country)||"🛰")+" "+edgeLabel(eg))}</span></div>
-        <div class="kv"><span class="k">Exit (server's gateway)</span><span class="v">${esc((flagOf(xg&&xg.country)||"🛰")+" "+edgeLabel(xg))}</span></div>
+        <div class="kv kvtap" data-click="connPickEntry" title="choose the entry gateway"><span class="k">Entry gateway</span><span class="v">${esc(edgeName(eg))} <span class="kvgo">›</span></span></div>
+        <div class="kv"><span class="k">Exit (server's gateway)</span><span class="v">${esc(edgeName(xg))}</span></div>
         <div class="kv"><span class="k">Session identity</span><span class="v">${ago===null?"—":(ago<1?"new · under a minute":"current · "+ago+" min old")}</span></div>
         <div class="kv"><span class="k">Cover traffic</span><span class="v ${mp.continuous?"ok":"sig"}">${mp.continuous?"on":"idle-only"} · ${msToMbps(mp.coverMs).toFixed(2)} Mbps</span></div>
         <div class="kv"><span class="k">Mixing delay</span><span class="v">${mp.mixMs} ms per hop</span></div>
@@ -3473,6 +3488,14 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const f = flagOf(e.country);
     return f || "•";
   }
+  // A gateway in words: its flag once, and its name — the host it runs on, or the start
+  // of its identity key when it has none.
+  function edgeName(e){
+    if(!e || !e.id) return "not connected yet";
+    return (flagOf(e.country) || "🛰") + " " + (e.host || shortId(e.id));
+  }
+  // The entry row of the connection sheet: on to the choice of the entry gateway.
+  function connPickEntry(){ closeConnSheet(); openEntryPicker(); }
   function edgeTitle(kind, e){
     if(!e || !e.id) return kind+": not connected yet";
     const loc = e.country ? e.country : "location unknown";
@@ -3489,10 +3512,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       const eg=$("entryGw"), xg=$("exitGw");
       if(eg){ eg.textContent = edgeLabel(r.entry); }
       if(xg){ xg.textContent = edgeLabel(r.exit); }
-      // Mobile flag chip (entry → exit).
-      const mf=$("mEntryFlag"), xf=$("mExitFlag");
-      if(mf) mf.textContent = flagOf(r.entry && r.entry.country) || "🛰";
-      if(xf) xf.textContent = flagOf(r.exit && r.exit.country) || "🛰";
       const eh=$("entryHop"), xh=$("exitHop");
       if(eh) eh.title = edgeTitle("entry", r.entry) + "  (click to choose)";
       if(xh) xh.title = edgeTitle("exit", r.exit) + "  (fixed — the enclave's own gateway)";
@@ -3501,7 +3520,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // gateway (a dead client must not keep the route showing green).
       mixConnected = !!(r && r.entry && r.entry.id && r.live !== false);
     }catch(_){ mixConnected=false; }
-    if(mixConnected){ if(!everConnected){ connectedAt=Date.now(); } everConnected=true; if(mixState==="offline") setMixState("ok"); }
+    if(mixConnected){ if(!everConnected){ connectedAt=Date.now(); palLookBackSoon(); } everConnected=true; if(mixState==="offline") setMixState("ok"); }
     applyPathState();
     onMixConnectChange(wasConnected);   // connecting-screen → scramble → logo
     // Poll continuously: fast (2.5s) while (re)connecting so it comes up promptly,
@@ -3948,35 +3967,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!account){ openAccount(); return; }             // must have an account to spend
     if(pendingFile && !isVisionModel()){ setStatus("this model can’t read files — pick one that can (e.g. Gemini)"); renderAttach(); return; }
     if(!current){ current=newSession(); messages=current.messages; }
-    // The personal-information check, on this device. It speaks only while the Memory
-    // Palace is on for this chat — then what is typed may be kept and read back into
-    // later chats: a real name, an address, an ID, card or account number, a recovery
-    // phrase → a placeholder instead, if the person wants. Values anonymised before are
-    // replaced without asking again. With the palace off it stays quiet: what is typed
-    // into one chat is the person's own business (2026-11-23).
-    const piiMode = piiOpts().mode;
-    let sentText = text, piiAdded = [];
-    if(piiMode!=="off" && text){
-      const map = palMapping(current);
-      sentText = anonymizeKnown(text, map);
-      const findings = palActiveFor(current) ? detectPII(sentText, { ignore: piiOpts().ignore }) : [];
-      if(findings.length && piiMode==="ask" && !piiChoice){
-        showPii(findings, (choice)=>{ piiChoice=choice; sendMsg(override); });
-        return;
-      }
-      if(findings.length && (piiMode==="always" || piiChoice==="anon")){
-        const r = piiRedact(sentText, findings, map);
-        sentText = r.text; piiAdded = r.added;
-      }
-    }
-    piiChoice = null;
-    if(piiAdded.length){
-      current.pii = [...(current.pii||[]), ...piiAdded];
-      // The palace keeps them too (sealed), so memory written from this chat reads back.
-      if(palOn()) Backend.palaceApply(piiAdded.map(p=>({ op:"placeholder", ph:p.ph, value:p.value, kind:p.kind }))).then(r=>{ if(r&&r.palace) palData=r.palace; }).catch(()=>{});
-    }
-    palDisarm();
-
     const file=pendingFile;                            // capture (may be null)
     // No attachment, image model, a picture explicitly picked with "Iterate / edit" → it
     // goes along as the reference. Cleared right away: the mode is one prompt long.
@@ -3999,10 +3989,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // turn as an attachment (refPic → apiAtts), not through the transcript.
     const apiMessages = modelKind === "image" ? [] :
       messages.filter(m=>(m.role==="you"||m.role==="ai") && (m.text||"").trim())
-        .map(m=>({ role:m.role==="you"?"user":"assistant", content:(m.role==="you" && m.sent) ? m.sent : m.text }));
+        .map(m=>({ role:m.role==="you"?"user":"assistant", content:m.text }));
 
     const youMsg={role:"you",text,att:displayAtt};
-    if(sentText!==text) youMsg.sent=sentText;
     if(refPic) youMsg.editRef=true;
     messages.push(youMsg); if(!isRetry){ el.value=""; autogrow(el); }
     const ai={role:"ai",text:"",streaming:true,model:currentModel,img:modelKind==="image"}; messages.push(ai);
@@ -4036,7 +4025,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       return;
     }
     setStatus("streaming…"); renderThread();
-    const outMsg={ role:"user", content:sentText }; if(apiAtts) outMsg.attachments=apiAtts;
+    const outMsg={ role:"user", content:text }; if(apiAtts) outMsg.attachments=apiAtts;
     apiMessages.push(outMsg);
 
     // Smart pruning: trim the transcript down to what THIS question needs before
@@ -4064,18 +4053,24 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // downgrade (2K on Lite → 1K) is told to the user, not silently swallowed.
     const reqSize = imageSize(), reqLabel = $("mName").textContent || currentModel;
     dlProg=null;
-    // The Memory Palace (§5): the index goes with the question — titles and descriptions,
-    // anonymised, never a file marked "never send" — and the model may ask for a file.
-    let memory = null, memAnon = null;
-    if(palActiveFor(current) && modelKind!=="image"){
-      memAnon = palAnonymizer(current);
-      const index = buildIndex(palData, memAnon);
+    // The Memory Palace: the index of what this chat may read goes with the question —
+    // titles and descriptions of its Space's files (and General's, unless the Space is
+    // strict), never a file marked "never send" — and the model may ask for a file.
+    // A chat left behind is being looked at for memory right now: this question waits for
+    // it (a little), so that what was just learned already counts.
+    if(palWork && palActiveFor(current)){
+      setMixText(t("palace.status.palace_update"));
+      await Promise.race([palWork, new Promise(ok=>setTimeout(ok, 25_000))]);
+    }
+    let memory = null;
+    if(modelKind!=="image"){
+      const index = buildIndex(palFilesFor(current));
       if(index.length) memory = { index };
       // Never blocking: a sync still running means this device's copy is what is used.
       if(memory && palStatus.state==="syncing") setMixText(t("palace.sync.in_progress"));
     }
     palChat({ model: currentModel, messages: sendMessages, maxTokens: 4096, live: useLive, thinkingBudget: thinkingBudget(), bigReply: modelKind === "image", retry: replay, imageSize: reqSize, lossless: imageLossless(), memory }, {
-      // The model asked for a file, and it is on its way back (anonymised).
+      // The model asked for a file, and it is on its way back.
       onMemory:(what, title)=>{
         if(what==="request") setMixText(t("palace.status.memory_request", { title }));
         else setMixText(t("palace.status.memory_send"));
@@ -4187,7 +4182,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         setPrice(evt.usage);
         await persist(text);
         updateSendEnabled();
-        palArmIdle();
+        palMark(current);              // looked at for memory once this chat is left behind
       },
       onError: async (err)=>{
         stopMixPhase();
@@ -5618,47 +5613,47 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   }
 
   // ---------- the Memory Palace ----------
-  // The copy on this device, the queue and the sync are Rust's (palace.rs); this is what
+  // The copy on this device, the queues and the sync are Rust's (palace.rs); this is what
   // the person sees and decides: the indicator, the palace screen, the opt-in, the
-  // "Memory updated" toast and its undo, the personal-info prompt, and the extraction.
-  const PAL_KEY = "scrai.palace", PII_KEY = "scrai.pii";
+  // "Memory updated" toast and its undo, the Space of a chat, and the extraction.
+  const PAL_KEY = "scrai.palace";
   function palOpts(){ try{ return { ...PALACE_DEFAULTS, ...(JSON.parse(localStorage.getItem(PAL_KEY)||"{}")) }; }catch(_){ return { ...PALACE_DEFAULTS }; } }
   function savePalOpts(o){ try{ localStorage.setItem(PAL_KEY, JSON.stringify(o)); }catch(_){} }
-  function piiOpts(){ try{ const o = { ...PII_DEFAULTS, ignore:[], ...(JSON.parse(localStorage.getItem(PII_KEY)||"{}")) }; if(!Array.isArray(o.ignore)) o.ignore=[]; return o; }catch(_){ return { ...PII_DEFAULTS, ignore:[] }; } }
-  function savePiiOpts(o){ try{ localStorage.setItem(PII_KEY, JSON.stringify(o)); }catch(_){} }
-  let palStatus = { state:"locked" }, palData = { files:[], placeholders:[] };
+  let palStatus = { state:"locked" }, palData = { spaces:[] };
   let palAskedThisRun = false, palFirstSyncSeen = false, palFailToastAt = 0, palDiffState = null, palConfirmFn = null;
-  let piiChoice = null, piiPending = null;
   const palOn = () => palStatus.enabled === true;
-  const palActiveFor = (sess) => palOn() && !(sess && sess.incognito);
-  // Placeholders → values, from the palace (sealed, synced) and from this chat.
-  function palMapping(sess){ return [ ...((palData && palData.placeholders) || []), ...((sess && sess.pii) || []) ]; }
-  // For what leaves the device from the palace — the index, a file the model asked for:
-  // anonymised whenever the check is not off. New placeholders are kept in the palace.
-  // For what leaves the device from the palace (the index, a file the model asked for):
-  // the values the person chose to anonymise stay anonymised. Nothing else is changed —
-  // with the palace on, what is kept is the person's to decide (2026-11-23).
-  function palAnonymizer(sess){
-    if(piiOpts().mode === "off") return (x)=>x;
-    const map = palMapping(sess);
-    const fn = (x)=>anonymizeKnown(String(x||""), map);
-    fn.flush = ()=>{};
-    return fn;
-  }
+  // The Space a chat is in ("" = none: nothing is read, nothing is kept), and the files
+  // it may read: its own Space's, nothing of the other (palace.js).
+  const palSpaceId = (sess) => spaceIdFor(sess, { on: palOn() });
+  const palActiveFor = (sess) => !!palSpaceId(sess);
+  const palFilesFor = (sess) => filesFor(palData, palSpaceId(sess));
+  const palSpaceTitle = (id) => (spaceOf(palData, id) || {}).title || t("palace.space.none");
   async function palaceRefresh(){
     if(!isTauri()) return;
-    try{ palData = await Backend.palaceGet(); }catch(_){}
+    try{ palData = await Backend.palaceGet(); renderSpaceChip(); }catch(_){}
   }
   async function palaceStatusRefresh(){
     if(!isTauri()) return;
     try{ palStatus = await Backend.palaceStatus(); renderPalInd(); }catch(_){}
   }
+  // A chat from the days of the personal-info check (until 2026-11-25) may hold
+  // placeholders ([PERSON_1]) and what they stood for: written out, once.
+  function palPlainSession(s){
+    if(!s || !Array.isArray(s.pii)) return false;
+    for(const m of s.messages||[]){
+      if(typeof m.text === "string") for(const p of s.pii) if(p && p.ph) m.text = m.text.split(p.ph).join(p.value||"");
+      delete m.sent;
+    }
+    delete s.pii;
+    return true;
+  }
 
-  // A question, and the rounds of `read_memory` it takes (§5). Each round is an ordinary
-  // request, billed as such; the costs are added up for the footer.
+  // A question, and the rounds of `read_memory` it takes. Each round is an ordinary
+  // request, billed as such; the costs are added up for the footer. What a round hands
+  // the model is kept with the answer, word for word ("Context used").
   function palChat(body, h){
     if(!body.memory) return Backend.chat(body, h);
-    const anon = palAnonymizer(current);
+    const files = palFilesFor(current);
     const msgs = [...body.messages];
     const used = [];
     let rounds = 0, cost = 0, tin = 0, tout = 0;
@@ -5673,15 +5668,13 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
           msgs.push({ role:"assistant", content: evt.text || "", toolCalls: calls });
           for(const c of calls){
             const fid = c && c.args && c.args.file_id;
-            const f = (palData.files||[]).find(x=>x.id===fid);
-            // The title shown is this device's; it is never sent anywhere.
-            h.onMemory && h.onMemory("request", f ? deanonymize(f.title, palMapping(current)) : "?");
-            await new Promise(r=>setTimeout(r, 400));
-            const r = toolResult(palData, fid, anon);
-            if(r.found && f && !used.includes(f.title)) used.push(f.title);
+            const r = toolResult(files, fid);
+            // The title shown is this device's.
+            h.onMemory && h.onMemory("request", r.title || "?");
+            await new Promise(ok=>setTimeout(ok, 400));
+            if(r.found && !used.some(u=>u.id===fid)) used.push({ id: fid, space: r.space, title: r.title, text: r.content });
             msgs.push({ role:"tool", toolCallId: c.id, name:"read_memory", content: r.content });
           }
-          anon.flush && anon.flush();
           h.onMemory && h.onMemory("send");
           go();
           return;
@@ -5695,15 +5688,76 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
           }
         }
         evt.memUsed = used;
-        anon.flush && anon.flush();
         h.onDone(evt);
       },
     });
     return go();
   }
+  // "Context used" under an answer: the Spaces that were read and, unfolded, exactly what
+  // went to the model, file by file. (Answers from before Spaces list titles only.)
+  function memUsedHtml(used){
+    const items = used.map(u => typeof u === "string" ? { title: u } : (u || {}));
+    const spaces = [...new Set(items.map(u=>u.space).filter(Boolean))];
+    const head = t("palace.used") + (spaces.length ? ": " + spaces.join(" · ") : "");
+    const body = items.map(u=>`<div class="mu-f">${esc((spaces.length && u.space ? u.space + " › " : "") + (u.title||""))}</div>` + (u.text ? `<pre>${esc(u.text)}</pre>` : "")).join("");
+    return `<details class="memused"><summary>${esc(head)}</summary>${body}<div class="hint" style="margin-top:6px">${esc(t("palace.used.index"))}</div></details>`;
+  }
+
+  // ---- the Space of this chat: the chip beside the indicator, and the sheet behind it
+  const palSpaceLabel = (id) => id === CONFIDENTIAL ? "🔒 " + palSpaceTitle(id) : palSpaceTitle(id);
+  function renderSpaceChip(){
+    const lab = $("spaceChip"), el = $("palInd"); if(!lab || !el) return;
+    const id = palSpaceId(current);
+    lab.textContent = palOn() ? palSpaceLabel(id) : t("palace.name");
+    el.classList.toggle("none", palOn() && !id);
+    el.title = t("palace.space.pick") + " · " + palStateText();
+  }
+  function openSpacePick(){
+    if(!palOn()) return;
+    const cur = palSpaceId(current);
+    $("spaceTitle").textContent = t("palace.space.pick");
+    const row = (id, note)=>`<button class="sprow ${id===cur?"sel":""}" data-click="spacePick" data-click-pass="this" data-sid="${escAttr(id)}"><span>${esc(palSpaceLabel(id))}</span><small>${esc(note)}</small></button>`;
+    $("spaceBody").innerHTML = row(GENERAL, t("palace.space.general_hint")) + row(CONFIDENTIAL, t("palace.space.confidential_hint")) + row("", t("palace.space.none_hint"))
+      + `<p class="hint" style="margin:10px 4px 14px">${esc(t("palace.space.pick_hint"))}</p>`
+      + `<button class="sprow" data-click="spaceToPalace"><span>${esc(t("palace.name"))}</span><small>${esc(palStateText())} ›</small></button>`;
+    openScrim("spaceScrim");
+  }
+  function closeSpacePick(){ $("spaceScrim").classList.remove("open"); }
+  // A new chat takes either Space. A running one does not change between General and
+  // Confidential: what was said so far stays in the chat and would tie the two together
+  // at the model provider. The person hears that, and a button starts a new chat there.
+  function spacePick(el){
+    const to = el.dataset.sid || "", from = palSpaceId(current);
+    closeSpacePick();
+    const running = !!(current && messages.length);
+    const verdict = running ? switchVerdict(from, to) : (from === to ? "same" : "ok");
+    if(verdict === "same") return;
+    if(busy){ setStatus("wait for the current answer to finish before changing the Space"); return; }
+    if(verdict === "new"){
+      palConfirm(t("palace.space.new_title", { to: palSpaceTitle(to) }), t(to === CONFIDENTIAL ? "palace.space.new_warn_conf" : "palace.space.new_warn_general"),
+        async ()=>{ await newChat(); if(!busy) palSetSpace(to); }, t("palace.space.new_chat", { to: palSpaceTitle(to) }));
+      return;
+    }
+    palSetSpace(to);
+  }
+  async function palSetSpace(to){
+    if(!current){ current=newSession(); messages=current.messages; }
+    const sess = current;
+    // What this chat said so far belongs to the Space it was said in: looked at now, or
+    // not at all — never filed under the Space it changes to.
+    if(messages.length){
+      if(palActiveFor(sess)){ try{ await palaceExtract(sess, {}); }catch(_){} }
+      sess.palaceAt = (sess.messages||[]).length;
+    }
+    sess.space = to;
+    delete sess.incognito;
+    if(messages.length) persist(messages.find(m=>m.role==="you")?.text || "");
+    renderSpaceChip();
+    // Said once, where the first question is about to be typed.
+    if(to === CONFIDENTIAL && !messages.length) showPalLine(t("palace.space.confidential_line")); else hidePalLine();
+  }
 
   // ---- the indicator (§8a) and the line above the composer
-  let palFadeTimer = null;
   function renderPalInd(){
     const el = $("palInd"); if(!el) return;
     const st = palStatus.state || "locked";
@@ -5714,10 +5768,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     el.title = said;
     el.setAttribute("aria-label", t("palace.name") + " · " + said);
     const mark = $("palIndMark");
-    if(mark) mark.textContent = st==="up_to_date" ? "✓" : st==="error" ? "!" : st==="offline" ? "⌀" : st==="local_only" ? "⌂" : "";
-    clearTimeout(palFadeTimer);
-    if(st === "up_to_date") palFadeTimer = setTimeout(()=>el.classList.add("faded"), 2000);
+    if(mark) mark.textContent = st==="up_to_date" ? "✓" : st==="pending_upload" || st==="error" ? "!" : st==="offline" ? "⌀" : st==="local_only" ? "⌂" : "";
     const b = $("palBtnText"); if(b) b.textContent = t("palace.name");
+    renderSpaceChip();
   }
   let palLineTimer = null;
   // Only over an empty or new chat; routine news hides itself.
@@ -5752,8 +5805,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       if(n > 0){
         palaceRefresh().then(()=>{ if($("palScrim").classList.contains("open")) renderPalace(); });
         const msg = n === 1 ? t("palace.sync.remote1") : t("palace.sync.remote", { n });
-        showPalLine(msg, { action:"openPalace" });
-        palToast(msg, [{ fn:"openPalace", label:t("palace.sync.view") }]);
+        showPalLine(msg, { hideAfter: 4000 });   // and in the palace's log; no toast
       } else if(first){
         showPalLine(t("palace.sync.up_to_date"), { hideAfter: 2000 });
       }
@@ -5767,7 +5819,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         palToast(t("palace.sync.failed_toast"), [{ fn:"palaceSyncNow", label:t("palace.sync.now") }]);
       }
     }
-    if(was !== palStatus.state && $("palScrim").classList.contains("open")) renderPalaceHead();
+    if($("palScrim").classList.contains("open")) renderPalaceHead();
   }
 
   async function palaceStart(){
@@ -5810,87 +5862,140 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       if(choice !== "no"){ await palaceRefresh(); if(choice === "on") Backend.palaceSync(false).catch(()=>{}); }
     }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
   }
+  // The one button: with the palace on, the choice of this chat's memory (and from there
+  // the palace); before that, the palace itself — which asks whether to turn it on.
   function palaceIndTap(){
-    if(palStatus.state === "error" || palStatus.state === "offline"){ palaceSyncNow(); return; }
-    openPalace();
+    if(!palOn()){ openPalace(); return; }
+    openSpacePick();
   }
+  function spaceToPalace(){ closeSpacePick(); openPalace(); }
   async function palaceSyncNow(){
     palToastHide();
-    try{ await Backend.palaceSync(true); }catch(_){}
+    try{
+      const r = await Backend.palaceSync(true);
+      // Held back for a minute and a half after a payment note; it starts by itself then.
+      if(r && r.waiting) palToast(t("palace.sync.waiting"));
+    }catch(e){ palToast(String((e&&e.message)||e)); }
     await palaceRefresh();
     if($("palScrim").classList.contains("open")) renderPalace();
   }
 
   // ---- the extraction (§6): idle, chat end, manual
-  var palIdleTimer = null, palExtracting = false;   // var: read by the indicator before this line runs
-  function palDisarm(){ clearTimeout(palIdleTimer); palIdleTimer = null; }
-  function palArmIdle(){
-    palDisarm();
-    if(!current || !palActiveFor(current) || palOpts().updates === "off") return;
-    const secs = Math.max(10, Math.min(3600, Number(palOpts().idleSecs) || 45));
-    const sess = current;
-    palIdleTimer = setTimeout(()=>{ palIdleTimer = null; palaceExtract(sess, {}); }, secs*1000);
+  var palExtracting = false;   // var: read by the indicator before this line runs
+  // Never while a chat is going on — what was said is in the chat itself, a request then
+  // costs and brings nothing — but once it is left behind: when another chat is opened
+  // or a new one begun (while the next question is being typed), and when the app starts
+  // or comes back after an hour away. Not when the app goes to the background: frozen
+  // mid-request, it would be paid for and lost.
+  // Which chats have something to look at is kept as a list of their ids, nothing else.
+  var PAL_PENDING = "scrai.palace.pending";   // var, like palExtracting: the first connect may come before this line
+  function palPendingIds(){ try{ const a = JSON.parse(localStorage.getItem(PAL_PENDING)||"[]"); return Array.isArray(a) ? a : []; }catch(_){ return []; } }
+  function palPendingSave(ids){ try{ localStorage.setItem(PAL_PENDING, JSON.stringify([...new Set(ids)].slice(-40))); }catch(_){} }
+  function palMark(sess){ if(sess && sess.id && palActiveFor(sess)) palPendingSave([...palPendingIds().filter(x=>x!==sess.id), sess.id]); }
+  function palUnmark(id){ palPendingSave(palPendingIds().filter(x=>x!==id)); }
+  // The provider a chat was held with: its memory is looked for by that provider's
+  // cheapest text model (its terms are accepted, and it has seen the chat already).
+  function palVendorOf(sess){
+    const last = [...((sess && sess.messages)||[])].reverse().find(m=>m.role==="ai" && m.model && modelByName(m.model));
+    const m = last ? modelByName(last.model) : (sess && sess.model ? modelByName(sess.model) : null);
+    return (m && m.vendor) || "";
   }
-  // Leaving a chat (another chat, a new one, the app going to the background).
-  function palLeave(sess){
-    palDisarm();
-    if(sess && palActiveFor(sess) && palOpts().updates !== "off" && worthExtracting(pendingTurns(sess))) palaceExtract(sess, {});
-  }
-  // The cheapest text model of the provider this chat already uses (its terms are
-  // accepted), for the extraction.
-  function extractionModel(){
-    const cur = models.find(m=>m.model===currentModel);
-    const pool = models.filter(m=>m.kind!=="image" && (!cur || !cur.vendor || m.vendor===cur.vendor));
+  function extractionModel(vendor){
+    const pool = models.filter(m=>m.kind!=="image" && m.vendor===vendor);
     const price = (m)=> m.rate ? (Number(m.rate.in)||0) + (Number(m.rate.out)||0) : 1e12;
     pool.sort((a,b)=>price(a)-price(b));
-    return (pool[0] && pool[0].model) || currentModel;
+    return pool[0] && pool[0].model;
   }
+  // The extraction in flight, for a question that waits for it (sendMsg).
+  var palWork = null;
+  // The chats left behind, looked at: `except` is the chat now open (it is going on).
+  // Chats of the same Space held with the same provider go into ONE request — one round
+  // trip, the rules paid for once; never chats of the two Spaces together, and never a
+  // chat to a provider that has not seen it.
+  function palLookBack(except){
+    if(palWork) return palWork;
+    palWork = palLookBackNow(except).catch(()=>{}).finally(()=>{ palWork = null; });
+    return palWork;
+  }
+  async function palLookBackNow(except){
+    if(!isTauri() || !palOn() || palOpts().updates === "off" || palExtracting || busy || !models.length) return;
+    const groups = new Map();
+    for(const id of palPendingIds().reverse()){        // the latest first
+      if(id === except) continue;
+      const s = (current && current.id === id) ? current : await Vault.load(id).catch(()=>null);
+      const space = s ? palSpaceId(s) : "", vendor = s ? palVendorOf(s) : "";
+      const b = s ? batchOf(s, BATCH_CHARS) : null;
+      if(!s || !space || !vendor || !worthExtracting(b.turns)){ palUnmark(id); continue; }
+      const k = space + "|" + vendor;
+      if(!groups.has(k)) groups.set(k, { space, vendor, items: [], size: 0 });
+      const g = groups.get(k);
+      if(g.items.length && g.size + b.size > BATCH_CHARS) continue;      // the next time
+      g.items.push({ s, turns: b.turns, upto: b.upto }); g.size += b.size;
+    }
+    for(const g of groups.values()){
+      if(busy) break;                                  // a question is on its way: the rest waits
+      await palExtractGroup(g, {});
+    }
+  }
+  // At the app's start and when it comes back after an hour: once the models are known.
+  function palLookBackSoon(tries = 0){
+    if(!isTauri()) return;
+    if(models.length && palStatus.enabled != null && mixConnected){ palLookBack(null); return; }
+    if(tries < 20) setTimeout(()=>palLookBackSoon(tries + 1), 4000);
+  }
+  // By hand ("Save to Memory Palace"), or before a chat changes its memory: this one chat.
   async function palaceExtract(sess, { manual } = {}){
     if(!sess) return;
     if(!palOn()){ if(manual) openPalace(); return; }
-    if(sess.incognito){ if(manual) setStatus(t("palace.screen.incognito_hint")); return; }
-    const mode = palOpts().updates;
-    if(mode === "off" && !manual) return;
-    if(palExtracting) return;
+    // What is found goes into the Space the chat is in, and no other.
+    const space = palSpaceId(sess);
+    if(!space){ if(manual) setStatus(t("palace.screen.incognito_hint")); return; }
+    if(palOpts().updates === "off" && !manual) return;
     // Never beside a question in flight: it would wait behind it on the one connection.
-    if(busy){ if(!manual) palArmIdle(); return; }
-    const turns = pendingTurns(sess);
-    if(!worthExtracting(turns)){ if(manual) palToast(t("palace.menu.nothing")); return; }
-    palExtracting = true; renderPalInd();
+    if(palExtracting || busy){ if(manual) setStatus("wait for the current answer to finish"); return; }
+    const b = batchOf(sess, BATCH_CHARS);
+    const vendor = palVendorOf(sess) || (modelByName(currentModel)||{}).vendor || "";
+    if(!worthExtracting(b.turns) || !vendor){ if(manual) palToast(t("palace.menu.nothing")); return; }
     if(manual) palToast(t("palace.menu.saving"));
-    showPalLine(t("palace.status.palace_update"), { action: null });
-    const el = $("palLine"); if(el && messages.length){ el.innerHTML = `<span>${esc(t("palace.status.palace_update"))}</span>`; el.style.display=""; }
+    await palExtractGroup({ space, vendor, items: [{ s: sess, turns: b.turns, upto: b.upto }] }, { manual });
+  }
+  async function palExtractGroup(g, { manual } = {}){
+    const { space, items } = g;
+    const mode = palOpts().updates;
+    const model = extractionModel(g.vendor);
+    if(!model) return;
+    palExtracting = true; renderPalInd();
+    const el = $("palLine"); if(el){ el.innerHTML = `<span>${esc(t("palace.status.palace_update"))}</span>`; el.style.display=""; }
     try{
       await palaceRefresh();
-      const anon = palAnonymizer(sess);
-      const index = buildIndex(palData, anon);
-      const msgs = extractionMessages(turns, index);
+      const sp = spaceOf(palData, space);
+      if(!sp) return;
+      const msgs = extractionMessages(items.map(x=>x.turns), buildIndex(sp.files), space);
       // Room for the model to think first: OpenAI's reasoning counts against the same
       // budget, and at 1024 a small model ran out before writing a word — the facts were
       // lost without a sign (2026-11-23). Billed at what is used, not at the cap.
-      const r = await Backend.chatRaw({ model: extractionModel(), messages: msgs, maxTokens: 4096, thinkingBudget: 0 });
-      anon.flush && anon.flush();
-      // These turns are done, whatever came out of them.
-      sess.palaceAt = (sess.messages||[]).length;
+      const r = await Backend.chatRaw({ model, messages: msgs, maxTokens: 4096, thinkingBudget: 0 });
+      // These turns are done, whatever came out of them. The cost stands under the last
+      // answer of the first chat.
       const cost = Number(r && r.cost) || 0;
-      const last = [...(sess.messages||[])].reverse().find(m=>m.role==="ai");
-      if(last && cost){ last.memToku = (Number(last.memToku)||0) + cost; }
+      for(const [i, x] of items.entries()){
+        x.s.palaceAt = x.upto;
+        const last = [...(x.s.messages||[])].reverse().find(m=>m.role==="ai");
+        if(i === 0 && last && cost){ last.memToku = (Number(last.memToku)||0) + cost; }
+        try{ await Vault.save(x.s); }catch(_){}
+        if(!worthExtracting(pendingTurns(x.s))) palUnmark(x.s.id);
+      }
       if(typeof r.balance === "number"){ balance = r.balance; renderBal(); }
-      try{ await Vault.save(sess); }catch(_){}
-      if(sess === current) renderThread();
-      let ops = parseExtraction(r && r.text, palData);
-      // Kept as said: the person chose the palace and decides what goes into it (the check
-      // spoke when they typed it). Only values they chose to anonymise stay anonymised.
-      const piiMode = piiOpts().mode;
-      const map = palMapping(sess);
-      ops = ops.map(o=> (!o.text || piiMode === "off") ? o : { ...o, text: anonymizeKnown(o.text, map) });
-      // Placeholders the lines use must be in the palace, or another device could not
-      // read them back.
-      const phOps = [];
-      for(const m of map){ if(ops.some(o=>o.text && o.text.includes(m.ph)) && !(palData.placeholders||[]).some(p=>p.ph===m.ph)) phOps.push({ op:"placeholder", ph:m.ph, value:m.value, kind:m.kind }); }
-      if(!ops.length){ if(manual) palToast(t("palace.menu.nothing")); return; }
-      if(mode === "ask"){ showPalAsk(ops, phOps, sess); return; }
-      await palApplyAndToast([...phOps, ...ops]);
+      if(items.some(x=>x.s === current)) renderThread();
+      // Kept as said: the person chose the palace and decides what goes into it — but
+      // for what is never kept (a secret, anywhere; who the person is, in Confidential),
+      // and that is told with its reason.
+      const { ops, skipped } = parseExtraction(r && r.text, sp);
+      if(mode === "ask" && ops.length){ showPalAsk(ops, space, skipped); return; }
+      const kept = await palApplyLogged(space, ops, skipped);
+      // Told only to someone who asked ("Save to Memory Palace"): what the palace does by
+      // itself is in its log, on its screen, and never over what the person is doing.
+      if(manual) palToast(kept ? t("palace.toast.updated") + " · " + palSpaceLabel(space) : skipped.length ? palSkippedText(skipped) : t("palace.menu.nothing"));
     }catch(e){
       if(manual) palToast(String((e&&e.message)||e).replace(/^NO_CREDIT:\s*/, ""));
     }finally{
@@ -5898,125 +6003,61 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       hidePalLine();
     }
   }
-  async function palApplyAndToast(ops){
-    const r = await Backend.palaceApply(ops);
+  // "Not saved: …" — each reason once, in words.
+  const palSkippedText = (skipped)=> t("palace.log.not_saved") + ": " + (skipped||[]).map(r=>t("palace.skip." + r)).join(" ");
+  // Kept, and noted in the palace's log together with what was not kept and why. Returns
+  // how many facts changed.
+  async function palApplyLogged(space, ops, skipped = []){
+    const r = await Backend.palaceApply(space, ops, { skipped });
     if(r && r.palace) palData = r.palace;
-    const applied = ((r && r.applied) || []).filter(c=>["add","update","delete"].includes(c.op));
-    if(!applied.length) return;                       // no changes, no toast (§6.4)
-    palDiffState = { applied, ask:false };
-    palToast(t("palace.toast.updated"), [{ fn:"palDiffOpen", label:t("palace.toast.view") }, { fn:"palUndoAll", label:t("palace.toast.undo") }]);
+    if($("palScrim").classList.contains("open")) renderPalace();
+    return ((r && r.applied) || []).filter(c=>["add","update","delete"].includes(c.op)).length;
   }
-  async function palUndo(changes){
-    try{
-      const r = await Backend.palaceApply(inverseOps(changes));
-      if(r && r.palace) palData = r.palace;
-      palToast(t("palace.toast.undone"));
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
-  }
-  async function palUndoAll(){
-    if(!palDiffState || !palDiffState.applied) return;
-    const changes = palDiffState.applied; palDiffState = null;
-    closePalDiff();
-    await palUndo(changes);
-  }
-  async function palUndoOne(el){
-    const i = Number(el && el.dataset.i);
-    if(!palDiffState || !palDiffState.applied || !palDiffState.applied[i] || palDiffState.applied[i].undone) return;
-    palDiffState.applied[i].undone = true;
-    await palUndo([palDiffState.applied[i]]);
-    renderPalDiff();
-  }
-  function palDiffOpen(){ palToastHide(); if(palDiffState) { renderPalDiff(); openScrim("palDiffScrim"); } }
   function closePalDiff(){ $("palDiffScrim").classList.remove("open"); }
-  // "Ask before saving": the same sheet with checkboxes, before anything is stored.
-  function showPalAsk(ops, phOps, sess){
-    palDiffState = { ask:true, ops, phOps, sess };
+  // "Ask before saving": a sheet with checkboxes, before anything is stored.
+  function showPalAsk(ops, space, skipped = []){
+    palDiffState = { ask:true, ops, space, skipped };
     renderPalDiff();
     openScrim("palDiffScrim");
   }
+  const palDiffFiles = () => (spaceOf(palData, palDiffState && palDiffState.space) || {}).files || [];
   function fileTitleOf(o){
     if(o.newFileTitle) return o.newFileTitle;
-    const f = (palData.files||[]).find(x=>x.id===o.fileId);
+    const f = palDiffFiles().find(x=>x.id===o.fileId);
     return f ? f.title : "—";
   }
   function renderPalDiff(){
     const st = palDiffState; if(!st) return;
-    const map = palMapping(st.sess || current);
-    const show = (x)=>esc(deanonymize(x||"", map));
+    const show = (x)=>esc(x||"");
+    const where = " · " + palSpaceLabel(st.space);
     const kindLbl = { add:t("palace.diff.added"), update:t("palace.diff.changed"), delete:t("palace.diff.removed") };
     let html = '<div class="paldiff">';
-    if(st.ask){
-      $("palDiffTitle").textContent = t("palace.diff.ask");
+    {
+      $("palDiffTitle").textContent = t("palace.diff.ask") + where;
       const groups = new Map();
       st.ops.forEach((o,i)=>{ const k=fileTitleOf(o); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push([o,i]); });
       for(const [title, list] of groups){
-        html += `<div class="grp">${esc(deanonymize(title, map))}</div>`;
+        html += `<div class="grp">${esc(title)}</div>`;
         for(const [o,i] of list){
-          const old = o.lineId ? ((palData.files||[]).find(f=>f.id===o.fileId)||{lines:[]}).lines.find(l=>l.id===o.lineId) : null;
-          const piiNote = o.pii ? `<label class="hint" style="display:block;margin-top:3px"><input type="checkbox" class="palAnonChk" data-i="${i}" checked> ${esc(t("palace.pii.anonymize"))}: ${o.pii.map(f=>esc(f.value)).join(", ")}</label>` : "";
-          html += `<div class="chg"><input type="checkbox" class="palAskChk" data-i="${i}" checked><span class="k ${o.op}">${esc(kindLbl[o.op]||o.op)}</span><span>${old?`<span class="was">${show(old.text)}</span>`:""}${o.op==="delete"?"":show(o.text)}${piiNote}</span></div>`;
+          const old = o.lineId ? (palDiffFiles().find(f=>f.id===o.fileId)||{lines:[]}).lines.find(l=>l.id===o.lineId) : null;
+          html += `<div class="chg"><input type="checkbox" class="palAskChk" data-i="${i}" checked><span class="k ${o.op}">${esc(kindLbl[o.op]||o.op)}</span><span>${old?`<span class="was">${show(old.text)}</span>`:""}${o.op==="delete"?"":show(o.text)}</span></div>`;
         }
       }
       $("palDiffFoot").innerHTML = `<button class="btn" data-click="palAskDiscard">${esc(t("palace.diff.discard"))}</button><button class="btn primary" data-click="palAskSave">${esc(t("palace.diff.save"))}</button>`;
-    } else {
-      $("palDiffTitle").textContent = t("palace.diff.title");
-      st.applied.forEach((c,i)=>{ c._i = i; });
-      for(const g of groupDiff(st.applied)){
-        html += `<div class="grp">${esc(deanonymize(g.title, map))}</div>`;
-        for(const c of g.changes){
-          html += `<div class="chg"><span class="k ${c.op}">${esc(kindLbl[c.op]||c.op)}</span><span style="flex:1">${c.op==="update"?`<span class="was">${show(c.before)}</span>`:""}${c.op==="delete"?`<span class="was">${show(c.before)}</span>`:show(c.text)}</span>${c.undone?`<span class="hint">${esc(t("palace.toast.undone"))}</span>`:`<button class="palmini" data-click="palUndoOne" data-click-pass="this" data-i="${c._i}">${esc(t("palace.toast.undo"))}</button>`}</div>`;
-        }
-      }
-      $("palDiffFoot").innerHTML = `<button class="btn" data-click="closePalDiff">${esc(t("palace.diff.close"))}</button>`;
     }
+    if(st.skipped && st.skipped.length) html += `<p class="hint" style="margin:12px 2px 0">${esc(palSkippedText(st.skipped))}</p>`;
     $("palDiffBody").innerHTML = html + "</div>";
   }
   async function palAskSave(){
     const st = palDiffState; if(!st || !st.ask) return;
     const keep = new Set([...document.querySelectorAll(".palAskChk")].filter(c=>c.checked).map(c=>Number(c.dataset.i)));
-    const anonI = new Set([...document.querySelectorAll(".palAnonChk")].filter(c=>c.checked).map(c=>Number(c.dataset.i)));
-    const map = palMapping(st.sess || current);
-    const extra = [];
-    const ops = st.ops.map((o,i)=>{
-      if(!keep.has(i)) return null;
-      const { pii, ...clean } = o;
-      if(pii && anonI.has(i)){ const r = piiRedact(clean.text, pii, map); map.push(...r.added); extra.push(...r.added); clean.text = r.text; }
-      return clean;
-    }).filter(Boolean);
+    const ops = st.ops.filter((_, i)=>keep.has(i));
     closePalDiff();
     palDiffState = null;
     if(!ops.length) return;
-    const phOps = [...(st.phOps||[]), ...extra.map(p=>({ op:"placeholder", ph:p.ph, value:p.value, kind:p.kind }))];
-    try{ await palApplyAndToast([...phOps, ...ops]); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    try{ await palApplyLogged(st.space, ops, st.skipped); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
   }
   function palAskDiscard(){ palDiffState = null; closePalDiff(); }
-
-  // ---- the personal-info prompt (§7)
-  function showPii(findings, then){
-    piiPending = { findings, then };
-    $("piiTitle").textContent = t("palace.pii.title");
-    const rows = findings.map((f,i)=>`<div class="piirow"><span><b>“${esc(f.value)}”</b> <span class="hint">(${esc(t("palace.pii.kind."+f.kind))})</span></span><button class="palmini" data-click="piiNever" data-click-pass="this" data-i="${i}">${esc(t("palace.pii.never", { value: f.value }))}</button></div>`).join("");
-    $("piiBody").innerHTML = `<p>${esc(t("palace.pii.intro"))}</p>${rows}<p style="margin-top:12px">${esc(t("palace.pii.ask"))}</p>`;
-    $("piiAnon").textContent = t("palace.pii.anonymize"); $("piiAsIs").textContent = t("palace.pii.as_is");
-    openScrim("piiScrim");
-  }
-  function piiDecide(choice){
-    const p = piiPending; piiPending = null;
-    $("piiScrim").classList.remove("open");
-    if(p && p.then) p.then(choice === "anon" ? "anon" : "asis");
-  }
-  function piiCancel(){ piiPending = null; $("piiScrim").classList.remove("open"); }
-  function piiNever(el){
-    if(!piiPending) return;
-    const i = Number(el.dataset.i);
-    const f = piiPending.findings[i]; if(!f) return;
-    const o = piiOpts();
-    if(!o.ignore.some(v=>v.toLowerCase()===f.value.toLowerCase())) o.ignore.push(f.value);
-    savePiiOpts(o);
-    piiPending.findings.splice(i, 1);
-    if(!piiPending.findings.length){ piiDecide("asis"); return; }
-    showPii(piiPending.findings, piiPending.then);
-  }
 
   // ---- the palace screen (§9)
   async function openPalace(){
@@ -6027,7 +6068,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     renderPalace();
     openScrim("palScrim");
   }
-  function closePalace(){ $("palScrim").classList.remove("open"); }
+  // What the sheet has to say about something just done in it (a wipe): shown in it, gone
+  // with it — a toast would stay over the chat after the sheet is closed.
+  let palNote = "";
+  function closePalace(){ $("palScrim").classList.remove("open"); palNote = ""; palToastHide(); }
   // What the palace is doing, in words: looking for facts, saved here and waiting for
   // the next session, or the Rust side's own state.
   function palStateText(){
@@ -6036,57 +6080,73 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(st === "pending_upload" && palStatus.nextSession) return t("palace.sync.next_session");
     return t("palace.sync." + st);
   }
-  function palPendingLabel(n){ return n===0 ? t("palace.sync.pending0") : n===1 ? t("palace.sync.pending1") : t("palace.sync.pendingN", { n }); }
   function renderPalaceHead(){
     const h = $("palHeadLine"); if(!h) return;
     const st = palStatus;
-    const head = st.localOnly ? t("palace.sync.local_only")
-      : t("palace.sync.header", { ago: palAgo(st.lastSync, Date.now(), t("palace.sync.never")), files: st.files||0, pending: palPendingLabel(st.pending||0) });
-    h.innerHTML = `<span>${esc(head)}${(st.state && st.state!=="up_to_date" && st.state!=="local_only") || palExtracting ? " · "+esc(palStateText()) : ""}</span>` +
+    // Two things, said apart: what is kept on this device (it counts from the moment it
+    // is kept), and where the copy at the server stands — which follows a session later.
+    // … and what has not been looked at yet: a chat is, once it is left behind.
+    const open = palOpts().updates === "off" ? 0 : palPendingIds().length;
+    const here = t("palace.sync.here", { facts: st.facts||0, files: st.files||0 })
+      + (palExtracting ? " · " + t("palace.sync.extracting") : open === 1 ? " · " + t("palace.sync.chats1") : open > 1 ? " · " + t("palace.sync.chatsN", { n: open }) : "");
+    const server = st.localOnly ? t("palace.sync.local_only")
+      : t("palace.sync.server", { state: st.state === "up_to_date" ? (st.lastSync ? t("palace.server.up_to_date", { ago: palAgo(st.lastSync) }) : t("palace.server.none"))
+        : t("palace.server." + (["pending_upload","syncing","offline","error"].includes(st.state) ? st.state : "none")) });
+    h.innerHTML = `<span>${esc(here)}<br>${esc(server)}</span>` +
       (st.enabled && !st.localOnly ? `<button class="palmini" data-click="palaceSyncNow">${esc(t("palace.sync.now"))}</button>` : "");
   }
   function seg(name, value, options){
     return `<div class="palseg">` + options.map(([v,label])=>`<button class="${v===value?"sel":""}" data-click="palSet" data-args="${escAttr(JSON.stringify(name))},${escAttr(JSON.stringify(v))}">${esc(label)}</button>`).join("") + `</div>`;
   }
+  // One Space's files, folded: the categories first, a category's facts behind its arrow.
+  function palFilesHtml(sp){
+    const sid = `data-sid="${escAttr(sp.id)}"`;
+    const others = (palData.spaces||[]).filter(x=>x.id!==sp.id);
+    const files = sp.files||[];
+    let html = "";
+    if(!files.length) html += `<p class="hint" style="margin:4px">${esc(t("palace.screen.empty"))}</p>`;
+    for(const f of files){
+      const fid = `${sid} data-fid="${escAttr(f.id)}"`, key = sp.id + "/" + f.id;
+      const n = (f.lines||[]).length;
+      html += `<div class="palfile ${palOpenFiles.has(key)?"open":""}"><div class="pf-h">`
+        + `<button class="pf-t" data-click="palFileFold" data-click-pass="this" data-key="${escAttr(key)}" aria-label="${escAttr(t("palace.screen.show_facts"))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>`
+        + `<input value="${escAttr(f.title)}" data-change="palFileEdit" data-change-pass="this" ${fid} data-k="title" aria-label="${escAttr(t("palace.screen.file_title"))}">`
+        + `<span class="pf-n">${n}</span>`
+        + `<button class="palmini ${f.neverSend?"on":""}" data-click="palFileNever" data-click-pass="this" ${fid} title="${escAttr(t("palace.screen.never_file"))}">${esc(t("palace.screen.never"))}</button>`
+        + `<button class="palmini" data-click="palFileDelete" data-click-pass="this" ${fid} title="${escAttr(t("palace.screen.delete_file"))}">✕</button></div><div class="pf-b">`
+        + `<input class="pf-d" value="${escAttr(f.description)}" placeholder="${escAttr(t("palace.screen.file_desc"))}" data-change="palFileEdit" data-change-pass="this" ${fid} data-k="description">`;
+      for(const l of (f.lines||[])){
+        const lid = `${fid} data-lid="${escAttr(l.id)}"`;
+        html += `<div class="palline2 ${l.neverSend?"never":""}"><textarea rows="1" data-change="palLineEdit" data-change-pass="this" ${lid}>${esc(l.text)}</textarea>`
+          + (others.length ? `<select class="palmove" data-change="palLineMove" data-change-pass="this" ${lid} aria-label="${escAttr(t("palace.screen.move"))}"><option value="">${esc(t("palace.screen.move"))}</option>${others.map(o=>`<option value="${escAttr(o.id)}">${esc(o.title)}</option>`).join("")}</select>` : "")
+          + `<button class="palmini ${l.neverSend?"on":""}" data-click="palLineNever" data-click-pass="this" ${lid}>${esc(t("palace.screen.never"))}</button>`
+          + `<button class="palmini" data-click="palLineDelete" data-click-pass="this" ${lid}>✕</button></div>`;
+      }
+      html += `<div class="palline2"><textarea rows="1" placeholder="+ ${escAttr(t("palace.screen.add_line"))}" data-change="palLineAdd" data-change-pass="this" ${fid}></textarea></div></div></div>`;
+    }
+    html += `<div class="palfile"><div class="pf-h"><input class="pn-t" placeholder="+ ${escAttr(t("palace.screen.add_file"))}: ${escAttr(t("palace.screen.file_title"))}"></div><input class="pf-d pn-d" placeholder="${escAttr(t("palace.screen.file_desc"))}"><div class="palline2"><textarea rows="1" class="pn-l" placeholder="${escAttr(t("palace.screen.add_line"))}" data-change="palNewFile" data-change-pass="this" ${sid}></textarea></div></div>`;
+    return html;
+  }
   function renderPalace(){
     $("palTitle").textContent = t("palace.screen.title");
-    const st = palStatus, po = palOpts(), pio = piiOpts();
-    const map = palMapping(current);
-    const show = (x)=>esc(deanonymize(x||"", map));
+    const st = palStatus, po = palOpts();
+    const setrow = (k, on, title, hint)=>`<label class="setrow"><input type="checkbox" ${on?"checked":""} data-change="palToggle" data-change-pass="this" data-k="${k}"><span><b>${esc(title)}</b><small>${esc(hint)}</small></span></label>`;
     let html = `<div class="palhead" id="palHeadLine"></div>`;
+    if(palNote) html += `<p class="palnote">${esc(palNote)}</p>`;
     html += `<p class="pagelead">${esc(t("palace.screen.lead"))}</p>`;
-    html += `<label class="setrow"><input type="checkbox" ${st.enabled?"checked":""} data-change="palToggle" data-change-pass="this" data-k="enabled"><span><b>${esc(t("palace.screen.on"))}</b><small>${esc(t("palace.screen.on_hint"))}</small></span></label>`;
+    html += setrow("enabled", st.enabled, t("palace.screen.on"), t("palace.screen.on_hint"));
     if(st.enabled){
-      html += `<label class="setrow"><input type="checkbox" ${st.localOnly?"checked":""} data-change="palToggle" data-change-pass="this" data-k="localOnly"><span><b>${esc(t("palace.screen.local"))}</b><small>${esc(t("palace.screen.local_hint"))}</small></span></label>`;
-      html += `<label class="setrow"><input type="checkbox" ${current&&current.incognito?"checked":""} data-change="palToggle" data-change-pass="this" data-k="incognito"><span><b>${esc(t("palace.screen.incognito"))}</b><small>${esc(t("palace.screen.incognito_hint"))}</small></span></label>`;
+      html += setrow("localOnly", st.localOnly, t("palace.screen.local"), t("palace.screen.local_hint"));
       html += `<div class="grouplbl">${esc(t("palace.screen.updates"))}</div>` + seg("updates", po.updates, [["auto",t("palace.screen.updates_auto")],["ask",t("palace.screen.updates_ask")],["off",t("palace.screen.updates_off")]]);
-      html += `<p class="hint" style="margin:8px 4px">${esc(t("palace.screen.idle", { n: po.idleSecs }))} <input type="number" min="10" max="3600" step="5" value="${Number(po.idleSecs)||45}" style="width:70px" data-change="palIdleSet" data-change-pass="this"></p>`;
-    }
-    html += `<div class="grouplbl">${esc(t("palace.screen.pii"))}</div>` + seg("pii", pio.mode, [["ask",t("palace.screen.pii_ask")],["always",t("palace.screen.pii_always")],["off",t("palace.screen.pii_off")]]);
-    html += `<p class="hint" style="margin:6px 4px 12px">${esc(t("palace.screen.pii_hint"))}</p>`;
-    if(st.enabled){
-      html += `<div class="grouplbl">${esc(t("palace.name"))}</div>`;
-      const files = (palData.files||[]);
-      if(!files.length) html += `<p class="hint" style="margin:4px">${esc(t("palace.screen.empty"))}</p>`;
-      for(const f of files){
-        // Folded by default: the categories first, a category's facts behind its arrow.
-        const n = (f.lines||[]).length;
-        html += `<div class="palfile ${palOpenFiles.has(f.id)?"open":""}" data-fid="${escAttr(f.id)}"><div class="pf-h">`
-          + `<button class="pf-t" data-click="palFileFold" data-click-pass="this" data-fid="${escAttr(f.id)}" aria-label="${escAttr(t("palace.screen.show_facts"))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>`
-          + `<input value="${escAttr(deanonymize(f.title, map))}" data-change="palFileEdit" data-change-pass="this" data-fid="${escAttr(f.id)}" data-k="title" aria-label="${escAttr(t("palace.screen.file_title"))}">`
-          + `<span class="pf-n">${n}</span>`
-          + `<button class="palmini ${f.neverSend?"on":""}" data-click="palFileNever" data-click-pass="this" data-fid="${escAttr(f.id)}" title="${escAttr(t("palace.screen.never_file"))}">${esc(t("palace.screen.never"))}</button>`
-          + `<button class="palmini" data-click="palFileDelete" data-click-pass="this" data-fid="${escAttr(f.id)}" title="${escAttr(t("palace.screen.delete_file"))}">✕</button></div><div class="pf-b">`
-          + `<input class="pf-d" value="${escAttr(deanonymize(f.description, map))}" placeholder="${escAttr(t("palace.screen.file_desc"))}" data-change="palFileEdit" data-change-pass="this" data-fid="${escAttr(f.id)}" data-k="description">`;
-        for(const l of (f.lines||[])){
-          html += `<div class="palline2 ${l.neverSend?"never":""}"><textarea rows="1" data-change="palLineEdit" data-change-pass="this" data-fid="${escAttr(f.id)}" data-lid="${escAttr(l.id)}">${show(l.text)}</textarea>`
-            + `<button class="palmini ${l.neverSend?"on":""}" data-click="palLineNever" data-click-pass="this" data-fid="${escAttr(f.id)}" data-lid="${escAttr(l.id)}">${esc(t("palace.screen.never"))}</button>`
-            + `<button class="palmini" data-click="palLineDelete" data-click-pass="this" data-fid="${escAttr(f.id)}" data-lid="${escAttr(l.id)}">✕</button></div>`;
-        }
-        html += `<div class="palline2"><textarea rows="1" placeholder="+ ${escAttr(t("palace.screen.add_line"))}" data-change="palLineAdd" data-change-pass="this" data-fid="${escAttr(f.id)}"></textarea></div></div></div>`;
+      html += `<p class="hint" style="margin:8px 4px">${esc(t("palace.screen.updates_hint"))}</p>`;
+      // The two Spaces, each with what it is for.
+      for(const sp of (palData.spaces||[])){
+        html += `<div class="palspace"><b>${esc(palSpaceLabel(sp.id))}</b></div>`
+          + `<p class="hint" style="margin:0 4px 8px">${esc(t(sp.id === CONFIDENTIAL ? "palace.screen.confidential_hint" : "palace.screen.general_hint"))}</p>`
+          + palFilesHtml(sp);
       }
-      html += `<div class="palfile"><div class="pf-h"><input id="palNewTitle" placeholder="+ ${escAttr(t("palace.screen.add_file"))}: ${escAttr(t("palace.screen.file_title"))}"></div><input class="pf-d" id="palNewDesc" placeholder="${escAttr(t("palace.screen.file_desc"))}"><div class="palline2"><textarea rows="1" id="palNewLine" placeholder="${escAttr(t("palace.screen.add_line"))}" data-change="palNewFile" data-change-pass="this"></textarea></div></div>`;
       html += `<div class="btnrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-click="palaceExportTap">${esc(t("palace.screen.export"))}</button><button class="btn" data-click="palaceImportTap">${esc(t("palace.screen.import"))}</button><button class="btn" style="color:var(--rust)" data-click="palaceWipeTap">${esc(t("palace.screen.wipe"))}</button></div>`;
+      html += palLogHtml();
     }
     $("palBody").innerHTML = html;
     // A fact is as tall as its words: one row cut "Drives a Volvo EX60" to "Drives a".
@@ -6100,56 +6160,93 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     setTimeout(fitAll, 350);
     renderPalaceHead();
   }
-  async function palEdit(ops){
+  // What happened to the memory, newest first: kept, not kept and why, arrived from
+  // another device. Looked up here; nothing of it ever pops up over a chat.
+  function palLogHtml(){
+    const log = (palData.log||[]);
+    const kindLbl = { add:t("palace.diff.added"), update:t("palace.diff.changed"), delete:t("palace.diff.removed") };
+    let html = `<div class="grouplbl" style="margin-top:22px">${esc(t("palace.log.title"))}</div>`;
+    if(!log.length) return html + `<p class="hint" style="margin:4px">${esc(t("palace.log.empty"))}</p>`;
+    for(const e of log){
+      const applied = e.applied||[];
+      html += `<div class="pallog"><div class="pl-h"><span>${esc(palAgo(e.ts, Date.now(), ""))} · ${esc(palSpaceLabel(e.space))}</span>`
+        + (applied.length ? (e.undone ? `<span class="hint">${esc(t("palace.toast.undone"))}</span>` : `<button class="palmini" data-click="palLogUndo" data-click-pass="this" data-id="${escAttr(e.id)}">${esc(t("palace.toast.undo"))}</button>`) : "") + `</div>`;
+      if(e.remote) html += `<div class="chg"><span>${esc(e.remote === 1 ? t("palace.sync.remote1") : t("palace.sync.remote", { n: e.remote }))}</span></div>`;
+      for(const g of groupDiff(applied)) for(const c of g.changes){
+        html += `<div class="chg"><span class="k ${c.op}">${esc(kindLbl[c.op]||c.op)}</span><span style="flex:1">${c.op!=="add"?`<span class="was">${esc(c.before||"")}</span>`:""}${c.op==="delete"?"":esc(c.text||"")} <span class="hint">· ${esc(g.title)}</span></span></div>`;
+      }
+      for(const r of (e.skipped||[])) html += `<div class="chg"><span class="k delete">${esc(t("palace.log.not_saved"))}</span><span style="flex:1">${esc(t("palace.skip." + r))}</span></div>`;
+      html += `</div>`;
+    }
+    return html + `<button class="palmini" style="margin-top:8px" data-click="palLogClear">${esc(t("palace.log.clear"))}</button>`;
+  }
+  async function palLogUndo(el){
+    const e = (palData.log||[]).find(x=>x.id===el.dataset.id);
+    if(!e || e.undone || !(e.applied||[]).length) return;
     try{
-      const r = await Backend.palaceApply(ops);
+      await Backend.palaceApply(e.space, inverseOps(e.applied));
+      const r = await Backend.palaceLog({ op:"undone", id: e.id });
+      if(r && r.palace) palData = r.palace;
+    }catch(err){ setStatus("memory: "+((err&&err.message)||err)); }
+    renderPalace();
+  }
+  async function palLogClear(){
+    try{ const r = await Backend.palaceLog({ op:"clear" }); if(r && r.palace) palData = r.palace; }catch(_){}
+    renderPalace();
+  }
+  async function palEdit(space, ops){
+    try{
+      const r = await Backend.palaceApply(space, ops);
       if(r && r.palace) palData = r.palace;
     }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
     renderPalace();
   }
-  // Edits are shown with the real words; what is kept goes back to placeholders where
-  // the value was anonymised before.
-  const palStore = (x)=> anonymizeKnown(String(x||""), palMapping(current));
-  function palFileEdit(el){ palEdit([{ op:"file.update", fileId:el.dataset.fid, [el.dataset.k]: palStore(el.value) }]); }
-  function palFileNever(el){ const f=(palData.files||[]).find(x=>x.id===el.dataset.fid); palEdit([{ op:"file.update", fileId:el.dataset.fid, neverSend: !(f&&f.neverSend) }]); }
-  function palFileDelete(el){ palConfirm(t("palace.screen.delete_file"), (palData.files||[]).find(x=>x.id===el.dataset.fid)?.title || "", ()=>palEdit([{ op:"file.delete", fileId:el.dataset.fid }])); }
-  function palLineEdit(el){ const v=el.value.trim(); palEdit(v ? [{ op:"update", fileId:el.dataset.fid, lineId:el.dataset.lid, text: palStore(v) }] : [{ op:"delete", fileId:el.dataset.fid, lineId:el.dataset.lid }]); }
-  function palLineNever(el){ const f=(palData.files||[]).find(x=>x.id===el.dataset.fid); const l=f&&(f.lines||[]).find(x=>x.id===el.dataset.lid); palEdit([{ op:"line.flag", fileId:el.dataset.fid, lineId:el.dataset.lid, neverSend: !(l&&l.neverSend) }]); }
-  function palLineDelete(el){ palEdit([{ op:"delete", fileId:el.dataset.fid, lineId:el.dataset.lid }]); }
-  function palLineAdd(el){ const v=el.value.trim(); if(v) palEdit([{ op:"add", fileId:el.dataset.fid, text: palStore(v) }]); }
-  function palNewFile(){
-    const title = ($("palNewTitle").value||"").trim(), text = ($("palNewLine").value||"").trim();
+  const palFileOf = (el)=> ((spaceOf(palData, el.dataset.sid)||{}).files||[]).find(x=>x.id===el.dataset.fid);
+  const palLineOf = (el)=> ((palFileOf(el)||{}).lines||[]).find(x=>x.id===el.dataset.lid);
+  function palFileEdit(el){ palEdit(el.dataset.sid, [{ op:"file.update", fileId:el.dataset.fid, [el.dataset.k]: el.value }]); }
+  function palFileNever(el){ const f=palFileOf(el); palEdit(el.dataset.sid, [{ op:"file.update", fileId:el.dataset.fid, neverSend: !(f&&f.neverSend) }]); }
+  function palFileDelete(el){ palConfirm(t("palace.screen.delete_file"), (palFileOf(el)||{}).title || "", ()=>palEdit(el.dataset.sid, [{ op:"file.delete", fileId:el.dataset.fid }])); }
+  function palLineEdit(el){ const v=el.value.trim(); palEdit(el.dataset.sid, v ? [{ op:"update", fileId:el.dataset.fid, lineId:el.dataset.lid, text: v }] : [{ op:"delete", fileId:el.dataset.fid, lineId:el.dataset.lid }]); }
+  function palLineNever(el){ const l=palLineOf(el); palEdit(el.dataset.sid, [{ op:"line.flag", fileId:el.dataset.fid, lineId:el.dataset.lid, neverSend: !(l&&l.neverSend) }]); }
+  function palLineDelete(el){ palEdit(el.dataset.sid, [{ op:"delete", fileId:el.dataset.fid, lineId:el.dataset.lid }]); }
+  function palLineAdd(el){ const v=el.value.trim(); if(v) palEdit(el.dataset.sid, [{ op:"add", fileId:el.dataset.fid, text: v }]); }
+  function palNewFile(el){
+    const box = el.closest(".palfile");
+    const title = (box.querySelector(".pn-t").value||"").trim(), text = (el.value||"").trim();
     if(!title || !text) return;
-    palEdit([{ op:"add", newFileTitle: palStore(title), newFileDescription: palStore($("palNewDesc").value||""), text: palStore(text) }]);
+    palEdit(el.dataset.sid, [{ op:"add", newFileTitle: title, newFileDescription: box.querySelector(".pn-d").value||"", text }]);
+  }
+  // A fact moves to another Space only by the person's own hand: kept there (under the
+  // same category), then deleted here.
+  async function palLineMove(el){
+    const to = el.value, f = palFileOf(el), l = palLineOf(el);
+    if(!to || !f || !l) return;
+    try{
+      await Backend.palaceApply(to, [{ op:"add", newFileTitle: f.title, newFileDescription: f.description||"", text: l.text, neverSend: !!l.neverSend }]);
+      const r = await Backend.palaceApply(el.dataset.sid, [{ op:"delete", fileId: f.id, lineId: l.id }]);
+      if(r && r.palace) palData = r.palace;
+    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    renderPalace();
   }
   async function palToggle(el){
     const k = el.dataset.k;
-    if(k === "incognito"){
-      if(!current){ current=newSession(); messages=current.messages; }
-      current.incognito = !!el.checked;
-      if(current.incognito) palDisarm();
-      if(messages.length) persist(messages.find(m=>m.role==="you")?.text || "");
-      return;
-    }
     const enabled = k === "enabled" ? !!el.checked : !!palStatus.enabled;
     const localOnly = k === "localOnly" ? !!el.checked : !!palStatus.localOnly;
     try{ palStatus = await Backend.palaceSetConfig(enabled, localOnly); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
     renderPalInd();
-    if(enabled && !localOnly) Backend.palaceSync(true).catch(()=>{});
+    if(enabled && !localOnly) Backend.palaceSync(false).catch(()=>{});
     await palaceRefresh();
     renderPalace();
   }
   function palSet(name, value){
-    if(name === "updates"){ const o = palOpts(); o.updates = value; savePalOpts(o); if(value==="off") palDisarm(); }
-    if(name === "pii"){ const o = piiOpts(); o.mode = value; savePiiOpts(o); }
+    if(name === "updates"){ const o = palOpts(); o.updates = value; savePalOpts(o); }
     renderPalace();
   }
-  function palIdleSet(el){ const o = palOpts(); o.idleSecs = Math.max(10, Math.min(3600, Math.round(Number(el.value)||45))); savePalOpts(o); renderPalace(); }
 
   // Which categories are unfolded on the palace screen (this run only).
   const palOpenFiles = new Set();
   function palFileFold(el){
-    const id = el.dataset.fid, box = el.closest(".palfile");
+    const id = el.dataset.key, box = el.closest(".palfile");
     if(palOpenFiles.has(id)) palOpenFiles.delete(id); else palOpenFiles.add(id);
     if(box){
       box.classList.toggle("open", palOpenFiles.has(id));
@@ -6157,10 +6254,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       box.querySelectorAll(".palline2 textarea").forEach(ta=>{ if(ta.scrollHeight > 0){ ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; } });
     }
   }
-  function palConfirm(title, text, yes){
+  function palConfirm(title, text, yes, yesLabel){
     palConfirmFn = yes;
     $("palConfirmTitle").textContent = title; $("palConfirmText").textContent = text;
-    $("palConfirmYesBtn").textContent = t("palace.screen.confirm"); $("palConfirmNoBtn").textContent = t("palace.screen.cancel");
+    $("palConfirmYesBtn").textContent = yesLabel || t("palace.screen.confirm"); $("palConfirmNoBtn").textContent = t("palace.screen.cancel");
     // On top of the palace sheet, which stays open beneath.
     $("palConfirmScrim").classList.add("open");
   }
@@ -6168,7 +6265,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function palConfirmYes(){ const f = palConfirmFn; palConfirmNo(); if(f) f(); }
   function palaceWipeTap(){
     palConfirm(t("palace.screen.wipe"), t("palace.screen.wipe_warn"), async ()=>{
-      try{ palStatus = await Backend.palaceWipe(); palData = { files:[], placeholders:[] }; renderPalInd(); palToast(t("palace.screen.wipe_done")); }
+      try{ palStatus = await Backend.palaceWipe(); palData = { spaces:[] }; renderPalInd(); palNote = t("palace.screen.wipe_done"); }
       // Said where the person is looking: the status line is behind the palace sheet.
       catch(e){ palToast(String((e&&e.message)||e)); }
       renderPalace();
@@ -6210,7 +6307,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     rebuildRouteFromSheet, copyResumeLog, routeDismiss, iterateImg, openBuy, closeBuy, openAccount,
     closeAccount, doAccountNew, doAccountReveal, doAccountRestore, doAccountDelete, doMigrate, startQrScan,
     stopQrScan, showRestore, askNew, cancelAcctView, qNav, scrollToBottom, checkCredit,
-    openEntryPicker, showExitInfo, chooseGateway, closeGw, filterGw, toggleGwOpt, acceptTerms, declineTerms,
+    openEntryPicker, connPickEntry, showExitInfo, chooseGateway, closeGw, filterGw, toggleGwOpt, acceptTerms, declineTerms,
     termsAgreeToggle, chooseModel, openLink, openSite, writeSupport, paymentSupport, startPhraseCheck,
     submitPhraseCheck, showPhraseAgain, toggleImgOvl, saveImgTap, liveNudgeUse, liveNudgeSkip, reconnectMix,
     runMixPing, resetMixPerf, pickImage, attachTap, pickNative, pickFile, closeAttachMenu, onImagePicked,
@@ -6219,9 +6316,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     imgSettled, openSettings, closeSettings, navPage, navBack, acctNav, acctBack,
     backFromRestore, tutShow, tutNext, tutBack, tutSkip,
     cancelUpload, voiceTap, voiceStopTap, voiceSendTap, voiceCancelTap,
-    openPalace, closePalace, palaceIndTap, palaceSyncNow, palaceOptIn, palDiffOpen, closePalDiff, palUndoAll, palUndoOne,
-    palAskSave, palAskDiscard, piiDecide, piiCancel, piiNever, palFileEdit, palFileNever, palFileDelete, palLineEdit,
-    palFileFold, palLineNever, palLineDelete, palLineAdd, palNewFile, palToggle, palSet, palIdleSet, palConfirmNo, palConfirmYes,
+    openPalace, closePalace, palaceIndTap, palaceSyncNow, palaceOptIn, closePalDiff, palLogUndo, palLogClear,
+    palAskSave, palAskDiscard, palFileEdit, palFileNever, palFileDelete, palLineEdit, palLineMove,
+    openSpacePick, closeSpacePick, spacePick, spaceToPalace,
+    palFileFold, palLineNever, palLineDelete, palLineAdd, palNewFile, palToggle, palSet, palConfirmNo, palConfirmYes,
     palaceWipeTap, palaceExportTap, palaceImportTap, palaceImportPicked });
 
   // ---- CSP-safe event delegation (H7) ---------------------------------------
@@ -6286,7 +6384,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     { t:"Create your account",   x:"Open <b>Account &amp; recovery</b> and create one. You get a <b>recovery phrase</b> — that phrase <i>is</i> your account and your balance. Write it down; no one can restore it for you." },
     { t:"Sealed, even from us",  x:"Your balance and your questions are handled inside an <b>enclave</b>: a sealed machine running published code. The app checks its proof before sending anything — we run it, and still cannot look inside." },
     { t:"Choose a plan",         x:"Tap <b>Get credit</b> and pick a plan. Every month brings a fresh allowance of <b>TOKU</b>, paid by card on Stripe's page — the enclave never learns more than that a plan was paid." },
-    { t:"Start chatting",        x:"That's it — ask anything. The <b>personal-info check</b> can swap names and addresses for placeholders before you send, and <b>smart pruning</b> trims each request so it costs less. All on this device." },
+    { t:"Start chatting",        x:"That's it — ask anything. <b>Smart pruning</b> trims each request so it costs less — on this device." },
   ];
   // Screenshot-style step images (stand-ins; swap real PNGs later). ts- classes are
   // namespaced so nothing collides with the app's own CSS.
@@ -6364,7 +6462,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // The Memory Palace: its status, its copy, and — once, with an account — the opt-in.
     await palaceStart();
     palMaybeAsk();
-    $("input").addEventListener("input", ()=>{ if(palIdleTimer) palArmIdle(); });
     renderBal();
     // The tutorial is shown AFTER the connect animation settles into the logo (see
     // finishLogo/maybeShowTutorial), so it never overlaps the bootup. Only when it's
@@ -6395,7 +6492,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     document.addEventListener("visibilitychange",()=>{
       if(document.visibilityState==="hidden"){
         hiddenAt=Date.now();
-        palLeave(current);             // the app goes to the background: a chat end (§6.1)
         // Android keeps the webview (and the cover-traffic loop) running in the background.
         // Not while a reply is in flight — dropping the client would kill that transfer.
         if(isTauri() && isAndroid() && mixOn && !hiddenDropTimer){
@@ -6404,10 +6500,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         return;
       }
       if(hiddenDropTimer){ clearTimeout(hiddenDropTimer); hiddenDropTimer=null; }
-      // Back after an hour or more: a new session for the palace, whose waiting facts go
-      // up now (an upload window, `palace::UPLOAD_WINDOW`), and whose copy is refreshed.
+      // Back after an hour or more: a new session for the palace (`palace::SESSION`) — the
+      // registry is synced and every Space gets its moment, what was waiting goes up.
       if(document.visibilityState==="visible" && hiddenAt && Date.now()-hiddenAt >= 3600*1000 && palOn()){
-        Backend.palaceSync(true).catch(()=>{});
+        Backend.palaceSync(false).catch(()=>{});
+        palLookBackSoon();             // and the chats of before are looked at for memory
       }
       if(document.visibilityState==="visible" && isTauri() && mixOn){
         const away = hiddenAt ? Date.now()-hiddenAt : 0; hiddenAt=0;

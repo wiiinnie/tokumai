@@ -1,12 +1,20 @@
 //! The Memory Palace: a memory that follows the person from device to device, which the
 //! operator can neither read nor tie to an account or a payment.
 //!
+//! The palace is made of two **Spaces**: General, for everything, and Confidential, for
+//! what must stay apart. Each is a namespace of its own at the enclave, with keys of its
+//! own, so the two cannot be told to belong together by what is stored.
+//!
 //! Everything secret comes out of the recovery phrase, under labels of its own, so the
 //! palace and the account share nothing a third party could follow from one to the other:
 //!
-//! - `tokumai/palace/v1/enc`  — the AES-256-GCM key every blob is sealed with;
-//! - `tokumai/palace/v1/sign` — the Ed25519 key every palace request is signed with;
-//! - `tokumai/palace/v1/ns`   — the salt of the namespace's name.
+//! - `tokumai/palace/v2/root` — the palace's root, from the BIP39 seed (HKDF-SHA256);
+//! - `tokumai/palace/v2/space/<id>/{enc,sign,ns}` — a Space's keys, from the root and the
+//!   Space's id (`general`, `confidential`);
+//! - `tokumai/palace/v2/local/…` — the key the device's own copy is sealed with.
+//!
+//! `enc` is the AES-256-GCM key every blob is sealed with, `sign` the Ed25519 key every
+//! request is signed with, `ns` the salt of the namespace's name.
 //!
 //! The namespace is `sha256(signing public key ‖ salt)`: the enclave can check that a
 //! request comes from whoever wrote first under that name (the key is registered on the
@@ -19,7 +27,7 @@
 //! `namespace ‖ blob id ‖ version`, so a blob cannot be moved to another name, another
 //! namespace, or back to an older version without the seal failing.
 //!
-//! The plaintext shapes (manifest, files, placeholders) and how two devices' copies are
+//! The plaintext shapes (manifest, files) and how two devices' copies are
 //! merged live here too, so the app's sync and the tests agree on them.
 
 use aes_gcm::aead::{Aead, Payload};
@@ -38,12 +46,16 @@ pub const LABEL_ENC: &[u8] = b"tokumai/palace/v1/enc";
 pub const LABEL_SIGN: &[u8] = b"tokumai/palace/v1/sign";
 pub const LABEL_NS: &[u8] = b"tokumai/palace/v1/ns";
 
+pub const LABEL_ROOT: &[u8] = b"tokumai/palace/v2/root";
+
 pub const MANIFEST_SCHEMA: &str = "tokumai/palace-manifest@1";
 pub const FILE_SCHEMA: &str = "tokumai/palace-file@1";
-pub const PLACEHOLDERS_SCHEMA: &str = "tokumai/palace-placeholders@1";
-/// The file ids of the two blobs that are not topic files.
+/// The file id of a Space's index, the one blob that is not a topic file.
 pub const MANIFEST_ID: &str = "manifest";
-pub const PLACEHOLDERS_ID: &str = "placeholders";
+/// The Space for everything, and the one for what must stay apart. There are these two.
+pub const GENERAL_ID: &str = "general";
+pub const CONFIDENTIAL_ID: &str = "confidential";
+pub const SPACES: [(&str, &str); 2] = [(GENERAL_ID, "General"), (CONFIDENTIAL_ID, "Confidential")];
 
 /// The palace's keys, from the phrase. Holds secrets: never logged, never serialised.
 pub struct PalaceKeys {
@@ -64,15 +76,70 @@ pub fn namespace_of(sign_pub: &[u8; 32], ns_salt: &[u8; 32]) -> String {
     hex::encode(sha256(&[sign_pub, ns_salt]))
 }
 
-impl PalaceKeys {
+fn seed_of(phrase: &str) -> Result<[u8; 64], String> {
+    let norm = phrase.trim().to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let m = bip39::Mnemonic::parse_in_normalized(bip39::Language::English, &norm).map_err(|_| "that is not a valid recovery phrase".to_string())?;
+    Ok(m.to_seed(""))
+}
+
+/// Where every key of the palace comes from: the root, from the phrase. Holds secrets.
+pub struct PalaceRoot {
+    root: [u8; 32],
+    first: PalaceKeys,
+}
+
+impl PalaceRoot {
     /// From the 24 words, exactly as the account reads them.
-    pub fn from_mnemonic(phrase: &str) -> Result<PalaceKeys, String> {
-        let norm = phrase.trim().to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
-        let m = bip39::Mnemonic::parse_in_normalized(bip39::Language::English, &norm).map_err(|_| "that is not a valid recovery phrase".to_string())?;
-        Ok(Self::from_seed(&m.to_seed("")))
+    pub fn from_mnemonic(phrase: &str) -> Result<PalaceRoot, String> {
+        Ok(Self::from_seed(&seed_of(phrase)?))
     }
 
     /// From the BIP39 seed (64 bytes).
+    pub fn from_seed(seed: &[u8]) -> PalaceRoot {
+        PalaceRoot { root: hkdf32(seed, LABEL_ROOT), first: PalaceKeys::from_seed(seed) }
+    }
+
+    fn keys(&self, path: &str) -> PalaceKeys {
+        let label = |part: &str| format!("tokumai/palace/v2/{path}/{part}");
+        let enc = hkdf32(&self.root, label("enc").as_bytes());
+        let sign = SigningKey::from_bytes(&hkdf32(&self.root, label("sign").as_bytes()));
+        let ns_salt = hkdf32(&self.root, label("ns").as_bytes());
+        let namespace = namespace_of(&sign.verifying_key().to_bytes(), &ns_salt);
+        PalaceKeys { enc, sign, namespace }
+    }
+
+    /// A Space's keys, from its id.
+    pub fn space(&self, id: &str) -> PalaceKeys {
+        self.keys(&format!("space/{id}"))
+    }
+
+    /// The keys the device's own copy of the palace is sealed with. Never a namespace.
+    pub fn local(&self) -> PalaceKeys {
+        self.keys("local")
+    }
+
+    /// The registry of 2026-11-25 (a day of Spaces made by hand, listed in a namespace of
+    /// their own): only so a device that holds such a palace can keep its General and
+    /// delete the rest at the enclave.
+    pub fn registry_of_a_day(&self) -> PalaceKeys {
+        self.keys("registry")
+    }
+
+    /// The keys of the first layout (one namespace for everything, 2026-11-23): only so a
+    /// device that still holds such a palace can move it into General and delete the
+    /// enclave's copy of it.
+    pub fn first_layout(&self) -> &PalaceKeys {
+        &self.first
+    }
+}
+
+impl PalaceKeys {
+    /// The first layout's keys, from the 24 words (see [`PalaceRoot::first_layout`]).
+    pub fn from_mnemonic(phrase: &str) -> Result<PalaceKeys, String> {
+        Ok(Self::from_seed(&seed_of(phrase)?))
+    }
+
+    /// The first layout's keys, from the BIP39 seed (64 bytes).
     pub fn from_seed(seed: &[u8]) -> PalaceKeys {
         let enc = hkdf32(seed, LABEL_ENC);
         let sign = SigningKey::from_bytes(&hkdf32(seed, LABEL_SIGN));
@@ -259,31 +326,6 @@ impl MemFile {
     }
 }
 
-/// What the anonymiser put in place of a detail (`[EMPLOYER_1]` → "Telekom"). Kept in the
-/// palace, sealed like everything else; it never goes to a model.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Placeholder {
-    pub ph: String,
-    pub value: String,
-    #[serde(default)]
-    pub kind: String,
-    #[serde(default)]
-    pub updated: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Placeholders {
-    pub schema: String,
-    #[serde(default)]
-    pub map: Vec<Placeholder>,
-}
-
-impl Default for Placeholders {
-    fn default() -> Self {
-        Placeholders { schema: PLACEHOLDERS_SCHEMA.into(), map: Vec::new() }
-    }
-}
-
 /// The words of a fact as compared for duplicates: lower case, single spaces, no closing
 /// punctuation.
 pub fn normalize(text: &str) -> String {
@@ -382,21 +424,6 @@ pub fn merge_file(a: &MemFile, b: &MemFile) -> MemFile {
         .filter_map(|id| by_id.remove(&id))
         .collect();
     MemFile { schema: FILE_SCHEMA.into(), id: if a.id.is_empty() { b.id.clone() } else { a.id.clone() }, lines }
-}
-
-/// Two copies of the placeholder map → one. A placeholder that two devices gave to two
-/// different details keeps the older detail (the newer one was given second).
-pub fn merge_placeholders(a: &Placeholders, b: &Placeholders) -> Placeholders {
-    let mut by_ph: BTreeMap<String, Placeholder> = BTreeMap::new();
-    for p in a.map.iter().chain(b.map.iter()) {
-        match by_ph.get(&p.ph) {
-            Some(have) if (have.updated, &have.value) <= (p.updated, &p.value) => {}
-            _ => {
-                by_ph.insert(p.ph.clone(), p.clone());
-            }
-        }
-    }
-    Placeholders { schema: PLACEHOLDERS_SCHEMA.into(), map: by_ph.into_values().collect() }
 }
 
 #[cfg(test)]
@@ -558,13 +585,32 @@ mod tests {
     }
 
     #[test]
-    fn placeholders_keep_the_first_detail_given() {
-        let p = |ph: &str, v: &str, t: u64| Placeholder { ph: ph.into(), value: v.into(), kind: "employer".into(), updated: t };
-        let a = Placeholders { map: vec![p("[EMPLOYER_1]", "Telekom", 1)], ..Default::default() };
-        let b = Placeholders { map: vec![p("[EMPLOYER_1]", "Siemens", 2), p("[PERSON_1]", "Anna", 2)], ..Default::default() };
-        let m = merge_placeholders(&a, &b);
-        assert_eq!(m, merge_placeholders(&b, &a));
-        assert_eq!(m.map.iter().find(|x| x.ph == "[EMPLOYER_1]").unwrap().value, "Telekom");
-        assert_eq!(m.map.len(), 2);
+    fn the_two_spaces_are_namespaces_of_their_own_and_neither_leads_to_the_other() {
+        let root = PalaceRoot::from_mnemonic(M).unwrap();
+        let again = PalaceRoot::from_mnemonic(&format!(" {} ", M.to_uppercase())).unwrap();
+        let account = crate::account::from_mnemonic(M).unwrap();
+        let (general, confidential) = (root.space(GENERAL_ID), root.space(CONFIDENTIAL_ID));
+        // The same on every device with the phrase.
+        assert_eq!(confidential.namespace(), again.space(CONFIDENTIAL_ID).namespace());
+        assert_eq!(general.sign_pub_hex(), again.space(GENERAL_ID).sign_pub_hex());
+        // What the enclave sees of each — the namespace, the signing key, a blob's name —
+        // differs from the other's, from the first layout's and from the account's; and
+        // the key of the device's copy is no namespace the enclave ever sees.
+        let mut seen = std::collections::BTreeSet::new();
+        for k in [&general, &confidential, root.first_layout(), &root.local()] {
+            assert!(seen.insert(k.namespace().to_string()));
+            assert!(seen.insert(k.sign_pub_hex()));
+            assert!(seen.insert(k.blob_id(MANIFEST_ID)));
+            assert_ne!(k.namespace(), account.account_id);
+            assert!(!account.public_key_pem.contains(&k.sign_pub_hex()));
+        }
+        // A blob of one Space does not open in the other.
+        let ct = confidential.seal(&confidential.blob_id("f_1"), 1, b"x");
+        assert!(general.open(&confidential.blob_id("f_1"), 1, &ct).is_err());
+        assert!(general.open(&general.blob_id("f_1"), 1, &ct).is_err());
+        // Another phrase, another palace.
+        let stranger = PalaceRoot::from_mnemonic(&crate::account::create_account().mnemonic).unwrap();
+        assert_ne!(stranger.space(CONFIDENTIAL_ID).namespace(), confidential.namespace());
+        assert_ne!(stranger.space(GENERAL_ID).namespace(), general.namespace());
     }
 }

@@ -105,13 +105,20 @@ export const Backend = {
 
   // ---- the Memory Palace (palace.rs). The copy on this device is sealed under a key from
   // the phrase; the keys never come here, only the plaintext the interface shows. Every
-  // request to the enclave goes over a mixnet client of its own, never the account's.
+  // request to the enclave goes over a mixnet client of its own, never the account's, and
+  // each of the two Spaces is a namespace of its own there.
   palaceStatus: () => invoke("palace_status"),
   palaceSetConfig: (enabled, localOnly) => invoke("palace_set_config", { enabled: !!enabled, localOnly: !!localOnly }),
+  // {spaces:[{id, title, strict, files:[{id, title, description, neverSend, lines}]}]} — General, then Confidential.
   palaceGet: () => invoke("palace_get"),
-  // ops: [{op:"add"|"update"|"delete"|"restore"|"line.flag"|"file.update"|"file.delete"|"placeholder", …}]
-  palaceApply: (ops) => invoke("palace_apply", { ops }),
-  palaceSync: (upload) => invoke("palace_sync", { upload: upload !== false }),
+  // Changes to one Space ("general" | "confidential"). ops: [{op:"add"|"update"|"delete"|"restore"|"line.flag"|"file.update"|"file.delete", …}]
+  // With `log` ({skipped:[reason…]}, the extraction's) the change is noted in the palace's log.
+  palaceApply: (space, ops, log) => invoke("palace_apply", { space, ops, log: log || null }),
+  // The log: {op:"undone", id} | {op:"clear"}.
+  palaceLog: (op) => invoke("palace_log", { op }),
+  // A new session for the palace (its two Spaces are synced minutes apart); with
+  // `now`, everything at once ("Sync now").
+  palaceSync: (now) => invoke("palace_sync", { now: !!now }),
   palaceWipe: () => invoke("palace_wipe"),
   palaceExport: () => invoke("palace_export"),
   palaceImport: (data) => invoke("palace_import", { data }),

@@ -82,4 +82,6 @@ itself is made by KMS for an attested enclave and is never seen outside one (202
 
 Memory across chats and devices, end-to-end encrypted under keys from the phrase and
 unlinkable to the account: opaque blobs in the enclave's book, read by the model one file at
-a time through `read_memory`, the device's copy first. `docs/memory-palace.md`.
+a time through `read_memory`, the device's copy first. It is made of two Spaces — General
+for everything, Confidential for what must stay apart — each a namespace of its own under
+keys of its own; a chat is in one of them and reads that one only. `docs/memory-palace.md`.

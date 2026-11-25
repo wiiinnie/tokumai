@@ -73,13 +73,14 @@ the system, and only the second is worth anything to somebody who does not know 
    help: a lost phrase is a lost balance, and we must say so in plain words rather than in a
    clause.
 
-4. **With the Memory Palace on, a pseudonym lives on our side, and the provider can
-   recognise a person by what they told it.** The palace's namespace is long-lived: its
-   sync times and sizes form a pattern, even though nothing ties it to an account or a
-   payment and its content is unreadable to us. When the model reads a memory file, the
-   provider sees facts about the person (anonymised where the check finds them), and can
-   recognise them across chats by that content. Opt-in, with this said at the moment of
-   choice; "this device only" and incognito chats avoid it. Threat model in
+4. **With the Memory Palace on, pseudonyms live on our side, and the provider can
+   recognise a person by what they told it.** Each of the palace's two Spaces (General,
+   Confidential) is a long-lived namespace: its sync times and sizes form a pattern,
+   even though nothing ties it to an account, a payment or another Space, and its content
+   is unreadable to us. When the model reads a memory file, the provider sees facts about
+   the person, as the person said them, and can recognise them across the chats of that
+   Space by that content; General and Confidential never read each other. Opt-in, with this said at the moment of choice; "this device only" and chats
+   without memory avoid it. Threat model in
    `docs/memory-palace.md`.
 
 ## What the published text must not claim

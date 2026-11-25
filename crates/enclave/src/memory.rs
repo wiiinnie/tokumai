@@ -1,10 +1,11 @@
 //! `read_memory`: how a model reads the person's Memory Palace, one file at a time.
 //!
 //! The app sends a question with a compact index of the palace — id, title, description
-//! per file, nothing from inside a file — and the enclave offers the model one tool,
+//! per file, nothing from inside a file; the files of the Space the chat is in, and of
+//! General unless that Space is strict — and the enclave offers the model one tool,
 //! `read_memory(file_id)`. When the model calls it, the answer goes back to the app as it
 //! is (`toolCalls`), the app reads the file from its own copy, leaves out what must never
-//! be sent, anonymises the rest, and asks again with the call and its result appended to
+//! be sent, and asks again with the call and its result appended to
 //! the messages. Nothing of this is kept here: every round is an ordinary, stateless chat
 //! request, held and billed like any other.
 //!
@@ -101,8 +102,10 @@ pub fn instruction(index: Option<&MemoryIndex>, messages: &Value) -> Option<Stri
     let mut s = String::from(
         "The user keeps a Memory Palace: facts about themselves, end-to-end encrypted on their own devices. \
 You see only its index below. If a file looks relevant to the user's message, call read_memory with its id before you answer; \
-otherwise answer directly. Read only what you need. Never mention file ids or the tool. \
-Placeholders in square brackets such as [EMPLOYER_1] or [PERSON_1] are the user's real details, hidden from you on purpose: treat them as known and write them exactly as they are where the value belongs (\"Your name is [PERSON_1]\"); the user's device shows the real value. Never guess what they stand for.\n\nMemory Palace index:\n",
+otherwise answer directly. Read only what you need. Never mention file ids, file titles, the index or the tool: \
+speak of what you know about the user, not of where it is filed. If the memory holds nothing on a question, just say you do not know that about them. \
+You cannot change the memory yourself: when the user asks you to remember, add or forget something, say that it will be noted \
+(their app does that by itself shortly after the conversation pauses), never that you have already done it.\n\nMemory Palace index:\n",
     );
     for e in ix.index.iter().take(policy::MEMORY_INDEX_ENTRIES) {
         let id = clip(&e.id, 40);
