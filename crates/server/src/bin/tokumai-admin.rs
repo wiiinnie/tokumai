@@ -246,6 +246,17 @@ async fn route(sock: &mut tokio::net::TcpStream, req: &Req, state: &Arc<State>) 
         ("GET", "/") => send(sock, 200, "text/html; charset=utf-8", PAGE.replace("{{TOKEN}}", &state.token).as_bytes()).await,
         ("GET", "/admin.js") => send(sock, 200, "text/javascript; charset=utf-8", SCRIPT.as_bytes()).await,
         ("GET", "/api/state") => reply(sock, &state_json(state).await).await,
+        // One support report: read (with its screenshot), answered, closed.
+        ("POST", "/api/ticket") | ("POST", "/api/ticket/reply") | ("POST", "/api/ticket/close") => {
+            let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+            let op = match req.path.as_str() {
+                "/api/ticket/reply" => "admin.ticket.reply",
+                "/api/ticket/close" => "admin.ticket.close",
+                _ => "admin.ticket",
+            };
+            let ask_for = json!({ "id": body["id"].as_str().unwrap_or(""), "text": body["text"].as_str().unwrap_or(""), "close": body["close"].as_bool().unwrap_or(false) });
+            reply(sock, &ask(state, op, ask_for).await.unwrap_or_else(|e| json!({ "error": e }))).await
+        }
         ("POST", "/api/account") => {
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
             let account = body["account"].as_str().unwrap_or("").trim().to_string();
@@ -280,6 +291,8 @@ async fn state_json(state: &Arc<State>) -> Value {
             "health": or_error(ask(state, "admin.health", json!({})).await),
             "usage": or_error(ask(state, "admin.usage", json!({})).await),
             "plans": or_error(ask(state, "admin.plans", json!({})).await),
+            // Images before support was built answer "unknown operation": the page says so.
+            "tickets": or_error(ask(state, "admin.tickets", json!({})).await),
         })
     };
     let (enclave, host, alarm) = tokio::join!(enclave, host_json(state), alarm_json());

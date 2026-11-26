@@ -264,6 +264,7 @@ impl Enclave {
     pub async fn tick(&self) {
         let now = crate::now_ms();
         self.flush_tallies();
+        self.support_count();
         if let Ok(l) = self.ledger.lock() {
             match plans::roll(&l, now) {
                 Ok(0) => {}

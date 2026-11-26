@@ -16,6 +16,7 @@ mod ios_native;
 mod keystore;
 mod owner;
 mod palace;
+mod support;
 mod profile;
 mod target;
 mod vault;
@@ -378,7 +379,9 @@ fn ui_plan(p: &Value) -> Value {
 
 fn account_json(p: &profile::Profile) -> Value {
     match p.mnemonic.as_deref().map(account::from_mnemonic) {
-        Some(Ok(a)) => json!({ "fingerprint": fingerprint(&a.account_id), "phraseVerified": p.phrase_verified }),
+        Some(Ok(a)) => // The whole id beside its first sixteen characters: support looks an account up
+        // by it, and the person can add it to a report (never sent by itself).
+        json!({ "fingerprint": fingerprint(&a.account_id), "accountId": a.account_id, "phraseVerified": p.phrase_verified }),
         _ => Value::Null,
     }
 }
@@ -1979,13 +1982,127 @@ fn palace_import(app: AppHandle, data: Value) -> Result<Value, String> {
 // ---- support (not in the enclave yet) --------------------------------------------------
 
 #[tauri::command]
-fn support_send() -> Result<Value, String> {
-    Err("support messages come with the next version — until then, write to the address on tokumai's site".into())
+async fn support_send(app: AppHandle, category: String, subject: String, body: String, diag: Option<String>, image: Option<String>, with_account: bool) -> Result<Value, String> {
+    let dir = data_dir(&app)?;
+    let key = support::new_key();
+    let id = support::thread_id(&key)?;
+    let mut req = json!({ "key": key, "category": category, "subject": subject, "body": body, "diag": diag.unwrap_or_default(), "shot": image.unwrap_or_default() });
+    // The account only when the person put it in (always for a payment question): its
+    // public key and its signature over this thread's id, so nobody can name another's.
+    if with_account || category == "payment" {
+        let a = current_account(&app).map_err(|_| "a question about a payment needs an account — create or restore one first".to_string())?;
+        req["accountKey"] = json!(a.public_key_pem);
+        req["accountSig"] = json!(a.sign("support", &id));
+    }
+    // Kept BEFORE it is sent: a report whose answer is lost on the way is still found.
+    let now = palace::now_ms();
+    let mut store = support::load(&dir);
+    store.add(support::Thread { key: key.clone(), ticket: format!("T-{}", &id[..8]), subject: subject.clone(), category: category.clone(), status: "sending".into(), at: now,
+        msgs: vec![json!({ "who": "you", "text": body, "at": now })], seen: 1, gone: false });
+    support::save(&dir, &store)?;
+    let mut conn = palace_connection(&app)?;
+    let sent = support_request(&mut conn, "support.send", &req).await;
+    let mut store = support::load(&dir);
+    match sent {
+        Ok(a) => {
+            if let Some(t) = store.threads.iter_mut().find(|t| t.key == key) {
+                t.status = "open".into();
+                t.ticket = a["ticket"].as_str().unwrap_or(&t.ticket).to_string();
+            }
+            support::save(&dir, &store)?;
+            Ok(json!({ "ticket": a["ticket"] }))
+        }
+        Err(e) => {
+            // Not sent: nothing of it stays behind.
+            store.threads.retain(|t| t.key != key);
+            support::save(&dir, &store)?;
+            Err(e)
+        }
+    }
 }
 
+/// One support request on a connection of its own, in a throwaway envelope: a report is
+/// not the account's, and the account's route never carries it.
+async fn support_request(conn: &mut Connection, op: &str, body: &Value) -> Result<Value, String> {
+    let throwaway = account::create_account();
+    let a = conn.call(&throwaway, op, body).await?;
+    if a["kind"] == "error" {
+        return Err(a["error"].as_str().unwrap_or("support refused the request").to_string());
+    }
+    Ok(a)
+}
+
+/// What this device knows of its reports, without asking anyone.
 #[tauri::command]
-fn support_list() -> Value {
-    json!({ "threads": [] })
+fn support_list(app: AppHandle) -> Result<Value, String> {
+    Ok(support::load(&data_dir(&app)?).view())
+}
+
+/// Ask the enclave about every report of this device (and, with `id` and `text`, write
+/// back on one first). Only when the person opens the support sheet: nothing is polled.
+#[tauri::command]
+async fn support_fetch(app: AppHandle, id: Option<String>, text: Option<String>) -> Result<Value, String> {
+    let dir = data_dir(&app)?;
+    let store = support::load(&dir);
+    let keys: Vec<(String, String)> = store.threads.iter().filter(|t| !t.gone && t.status != "sending").map(|t| (t.key.clone(), t.ticket.clone())).collect();
+    if keys.is_empty() {
+        return Ok(store.view());
+    }
+    let mut conn = palace_connection(&app)?;
+    let mut answers: Vec<(String, Value)> = Vec::new();
+    let mut failed: Option<String> = None;
+    if let (Some(id), Some(text)) = (&id, &text) {
+        let key = keys.iter().find(|(_, t)| t == id).map(|(k, _)| k.clone()).ok_or("this report is not on this device")?;
+        answers.push((key.clone(), support_request(&mut conn, "support.reply", &json!({ "key": key, "body": text })).await?));
+    }
+    for (key, _) in &keys {
+        if answers.iter().any(|(k, _)| k == key) {
+            continue;
+        }
+        match support_request(&mut conn, "support.read", &json!({ "key": key })).await {
+            Ok(a) => answers.push((key.clone(), a)),
+            Err(e) => {
+                failed = Some(e);
+                break;
+            }
+        }
+    }
+    let mut store = support::load(&dir);
+    for (key, a) in &answers {
+        store.take(key, a);
+        // What the person wrote themselves is seen.
+        if id.is_some() && text.is_some() {
+            if let Some(t) = store.threads.iter_mut().find(|t| &t.key == key && Some(&t.ticket) == id.as_ref()) {
+                t.seen = t.msgs.len();
+            }
+        }
+    }
+    support::save(&dir, &store)?;
+    match failed {
+        Some(e) if answers.is_empty() => Err(e),
+        _ => Ok(store.view()),
+    }
+}
+
+/// The person opened a thread: its messages are seen.
+#[tauri::command]
+fn support_seen(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = data_dir(&app)?;
+    let mut store = support::load(&dir);
+    if let Some(t) = store.threads.iter_mut().find(|t| t.ticket == id) {
+        t.seen = t.msgs.len();
+    }
+    support::save(&dir, &store)
+}
+
+/// A report taken off this device (the enclave keeps its copy until it expires).
+#[tauri::command]
+fn support_forget(app: AppHandle, id: String) -> Result<Value, String> {
+    let dir = data_dir(&app)?;
+    let mut store = support::load(&dir);
+    store.threads.retain(|t| t.ticket != id);
+    support::save(&dir, &store)?;
+    Ok(store.view())
 }
 
 #[tauri::command]
@@ -2227,7 +2344,7 @@ pub fn run() {
             mixnet_route, list_entry_gateways, set_entry_gateway, set_entry_random, set_mixnet_perf, mixnet_ping,
             enclave_doors, set_enclave_door,
             app_hidden, app_resumed, mixnet_heartbeat,
-            support_send, support_list, support_diag,
+            support_send, support_list, support_fetch, support_seen, support_forget, support_diag,
             vault_list, vault_load, vault_save, vault_remove, vault_purge_webdata,
             save_file, save_image, pick_image, open_external,
             voice::voice_available, voice::voice_start, voice::voice_poll, voice::voice_stop, voice::voice_cancel,

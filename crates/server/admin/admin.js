@@ -138,9 +138,63 @@
 
   function esc(s){ return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
+  // ---- support reports --------------------------------------------------------------
+  let openTicket = null;
+  const post = async (path, body) => (await api(path, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)})).json();
+  const stands = s => s === 'open' ? 'waiting for us' : s;
+  function renderTickets(){
+    const t = data && data.enclave.tickets, body = document.querySelector('#tickets tbody'), w = $('tWaiting');
+    if(!t || t.error){
+      body.innerHTML = `<tr><td colspan="7" class="d">${esc(t && t.error === 'unknown operation' ? 'this enclave image does not take reports yet' : (t && t.error) || '…')}</td></tr>`;
+      w.hidden = true; return;
+    }
+    w.hidden = !(t.waiting > 0); if(t.waiting > 0) pill(w, t.waiting + ' waiting', 'warn');
+    body.innerHTML = t.tickets.length ? t.tickets.map(x =>
+      `<tr data-id="${esc(x.id)}" class="${x.status === 'open' ? 'wait' : ''}"><td>${esc(x.ticket)}</td><td>${esc(x.category)}</td><td>${esc(x.subject)}</td><td>${esc(stands(x.status))}</td><td>${fmt(x.messages)}</td>` +
+      `<td>${esc([x.hasShot ? 'screenshot' : '', x.hasAccount ? 'account' : ''].filter(Boolean).join(', ') || '–')}</td><td>${esc(ago(Math.max(0, Math.round((data.clock - x.updated)/1000))))} ago</td></tr>`).join('')
+      : '<tr><td colspan="7" class="d">no reports</td></tr>';
+  }
+  function renderTicket(a){
+    const box = $('ticket');
+    if(!a){ box.innerHTML = ''; return; }
+    if(a.error){ box.innerHTML = `<div class="err">${esc(a.error)}</div>`; return; }
+    const th = a.thread || {}, draft = ($('tText') || {}).value || '';
+    box.innerHTML = '<div style="margin-top:14px">' +
+      row('ticket', a.ticket + ' · ' + (th.category || '') + ' · ' + stands(a.status), a.status === 'open' ? 'a' : '') + row('subject', th.subject || '') +
+      row('made', new Date(a.created).toISOString().replace('T',' ').slice(0,16) + ' UTC') +
+      (th.account ? row('account (signed by it)', th.account, 'g') + '<div class="bar" style="margin-top:6px"><button id="tAcct">Look this account up</button></div>' : row('account', 'none given')) +
+      (th.shotDropped ? row('screenshot', 'not kept: the store for screenshots was full', 'r') : '') +
+      (th.msgs || []).map(m => `<div class="msg ${m.who === 'tokumai' ? 'us' : ''}"><small>${m.who === 'tokumai' ? 'tokumai' : 'the person'} · ${esc(new Date(m.at).toISOString().replace('T',' ').slice(0,16))} UTC</small>${esc(m.text)}</div>`).join('') +
+      (th.diag ? `<div class="msg"><small>diagnostics the person attached</small>${esc(th.diag)}</div>` : '') +
+      (a.shot ? `<img class="shot" alt="screenshot" src="data:image/jpeg;base64,${esc(a.shot)}">` : '') +
+      `<textarea id="tText" placeholder="The answer. The person reads it when they open Support in the app."></textarea>` +
+      `<div class="bar" style="margin-top:8px"><button class="pri" id="tSend">Answer</button><button id="tSendClose">Answer and close</button><button id="tClose">Close without an answer</button><span class="hint" id="tSaid" style="margin:0"></span></div></div>`;
+    $('tText').value = draft;
+    const act = async (path, body) => {
+      $('tSaid').textContent = 'asking the enclave…';
+      try{
+        const r = await post(path, Object.assign({ id: a.id }, body || {}));
+        if(r.error){ $('tSaid').textContent = r.error; return; }
+        // The screenshot comes only with a read: keep the one in hand.
+        r.shot = r.shot || a.shot; openTicket = r; if(path !== '/api/ticket') $('tText').value = '';
+        renderTicket(r); load();
+      }catch(e){ $('tSaid').textContent = e.message || e; }
+    };
+    $('tSend').addEventListener('click', () => { const text = $('tText').value.trim(); if(text) act('/api/ticket/reply', { text }); });
+    $('tSendClose').addEventListener('click', () => { const text = $('tText').value.trim(); if(text) act('/api/ticket/reply', { text, close: true }); });
+    $('tClose').addEventListener('click', () => act('/api/ticket/close'));
+    if($('tAcct')) $('tAcct').addEventListener('click', () => { $('acct').value = th.account; $('bLook').click(); $('acct').scrollIntoView({ block: 'center' }); });
+  }
+  document.querySelector('#tickets tbody').addEventListener('click', async e => {
+    const tr = e.target.closest('tr[data-id]'); if(!tr) return;
+    $('ticket').innerHTML = '<p class="hint">asking the enclave…</p>';
+    try{ openTicket = await post('/api/ticket', { id: tr.dataset.id }); renderTicket(openTicket); }
+    catch(err){ $('ticket').innerHTML = `<div class="err">${esc(err.message || err)}</div>`; }
+  });
+
   async function load(){
     try{
-      const r = await api('/api/state'); data = await r.json(); render();
+      const r = await api('/api/state'); data = await r.json(); render(); renderTickets();
     }catch(e){ $('errs').innerHTML = `<div class="err">${esc(e.message || e)}</div>`; }
   }
   document.querySelectorAll('#win .chip').forEach(c => c.addEventListener('click', () => {

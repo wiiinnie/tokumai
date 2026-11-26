@@ -240,6 +240,10 @@ cd /home/ec2-user
 now=\$(date +%s)
 if [ -f pulse.stamp ]; then age=\$(( now - \$(stat -c %Y pulse.stamp) )); else age=9999; fi
 aws cloudwatch put-metric-data --region eu-central-1 --namespace tokumai --metric-name PulseAge --unit Seconds --value \"\$age\" 2>>pulse-metric.err || true
+# Support reports waiting for an answer: the number the enclave puts into its pulse line
+# (\"tickets N\"), and nothing else about them. An image from before support says nothing: 0.
+tickets=\$(tail -n 400 egress.log 2>/dev/null | grep \"pulse thread\" | tail -n 1 | grep -o \"tickets [0-9]*\" | cut -d\" \" -f2)
+aws cloudwatch put-metric-data --region eu-central-1 --namespace tokumai --metric-name TicketsWaiting --unit Count --value \"\${tickets:-0}\" 2>>pulse-metric.err || true
 METRIC
     chmod +x tokumai-pulse-watch.sh tokumai-pulse-metric.sh
     sudo tee /etc/systemd/system/tokumai-pulse-watch.service >/dev/null <<'UNIT'
@@ -526,6 +530,14 @@ PY
       --threshold 300 --comparison-operator GreaterThanThreshold --treat-missing-data breaching \
       --alarm-actions "$TOPIC" --ok-actions "$TOPIC"
     echo "alarm tokumai-enclave-silent is set: PulseAge > 300 s for 5 minutes, or no data, mails $EMAIL (and again when it recovers)"
+    # A support report is waiting for an answer: one mail when the first arrives, one when
+    # none is waiting any more. Missing data is not an alarm (the other alarm says that).
+    aws cloudwatch put-metric-alarm --alarm-name tokumai-ticket-waiting \
+      --alarm-description "A support report is waiting for an answer. Open tokumai-admin on the Mac: cargo run -p tokumai-server --bin tokumai-admin" \
+      --namespace tokumai --metric-name TicketsWaiting --statistic Maximum --period 60 --evaluation-periods 1 --datapoints-to-alarm 1 \
+      --threshold 0 --comparison-operator GreaterThanThreshold --treat-missing-data notBreaching \
+      --alarm-actions "$TOPIC" --ok-actions "$TOPIC"
+    echo "alarm tokumai-ticket-waiting is set: a support report waiting for an answer mails $EMAIL (and again when none is waiting)"
     ;;
   book-aside)
     # Everything the host keeps for the enclave, moved out of the way and kept: the next

@@ -100,6 +100,30 @@ fn open(key: Option<&[u8; 32]>, raw: &str) -> Result<Record, String> {
     }
 }
 
+/// A small file of the app's own under the vault's key (the support reports): sealed
+/// like a chat, or plain where there is no keychain.
+pub(crate) fn seal_text(plain: &str) -> Result<String, String> {
+    match key()? {
+        Some(k) => encrypt(&k, plain),
+        None => Ok(plain.to_string()),
+    }
+}
+
+pub(crate) fn open_text(raw: &str) -> Result<String, String> {
+    let v: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    if v.get("alg").and_then(|a| a.as_str()) == Some("aes-256-gcm") {
+        let k = key()?.ok_or("the file is encrypted but no keychain key is available")?;
+        let env: EncEnvelope = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        decrypt(&k, &env)
+    } else {
+        Ok(raw.to_string())
+    }
+}
+
+pub(crate) fn write_text(target: &Path, contents: &str) -> Result<(), String> {
+    write_atomic(target, contents)
+}
+
 fn write_atomic(target: &Path, contents: &str) -> Result<(), String> {
     use std::io::Write;
     let parent = target.parent().ok_or("vault path has no parent")?;

@@ -378,7 +378,10 @@ fn heartbeat() {
             std::thread::sleep(std::time::Duration::from_secs(60));
             let now = started.elapsed().as_secs();
             let silent = now.saturating_sub(stuck::RUNTIME_SEEN.load(std::sync::atomic::Ordering::Relaxed));
-            say(format!("{PROBE} pulse thread {} min, {}, runtime seen {silent} s ago", now / 60, stuck::vitals()));
+            // "tickets N": support reports waiting for an answer. The host turns it into a
+            // metric and an alarm mails the operator; the number is all that leaves.
+            let tickets = tokumai_enclave::support::WAITING.load(std::sync::atomic::Ordering::Relaxed);
+            say(format!("{PROBE} pulse thread {} min, {}, runtime seen {silent} s ago, tickets {tickets}", now / 60, stuck::vitals()));
             if silent >= stuck::SILENT_FOR {
                 say(format!("{PROBE} the runtime has been silent for {silent} s — what every thread is doing:"));
                 stuck::report(&mut say);

@@ -313,7 +313,8 @@ impl Enclave {
         let started = std::time::Instant::now();
         // A palace request comes under a key made for it alone (`palace`): it is nobody's
         // account, and counting it as one would only blur the operator's numbers.
-        if !req.op.starts_with("palace.") {
+        // A support report is nobody's either (`support`).
+        if !req.op.starts_with("palace.") && !req.op.starts_with("support.") {
             self.stats.seen(&self.account_key(&account_id), now);
         }
         self.working.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -428,6 +429,8 @@ impl Enclave {
             // The Memory Palace: signed by the palace's own key inside, the envelope's
             // account is a throwaway and is not used (`palace`).
             op if op.starts_with("palace.") => self.palace_dispatch(op, body, now),
+            // Support: a throwaway envelope too; the thread is named by a secret inside.
+            op if op.starts_with("support.") => self.support_dispatch(op, body, now),
             "dev.credit" | "dev.allowance" | "dev.bytes" if !self.dev_mode => error("not available on this enclave"),
             // A reply of a given size, to measure what the mixnet does with a big answer
             // without paying a model for a picture. Never on a sealed enclave.

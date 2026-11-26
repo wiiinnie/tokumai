@@ -78,6 +78,12 @@
   button{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;padding:8px 13px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);cursor:pointer}
   button:hover{border-color:var(--muted);color:var(--bone)}
   button.pri{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));color:#cdbcff;background:color-mix(in srgb,var(--acc) 14%,transparent)}
+  #tickets tbody tr{cursor:pointer} #tickets tbody tr:hover td{color:var(--bone)} #tickets tr.wait td:first-child{color:#cdbcff;font-weight:700}
+  .msg{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:8px;white-space:pre-wrap;font-size:13px;line-height:1.5}
+  .msg.us{background:color-mix(in srgb,var(--acc) 10%,transparent)} .msg small{display:block;font-family:var(--mono);font-size:10px;color:var(--dim);margin-bottom:4px}
+  textarea{width:100%;box-sizing:border-box;min-height:90px;margin-top:10px;font-family:inherit;font-size:13px;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--ink);color:var(--bone);resize:vertical}
+  textarea:focus{outline:none;border-color:var(--acc)}
+  .shot{display:block;max-width:320px;max-height:520px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
   .hint{font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.65;margin:9px 0 0}
   .muted{color:var(--dim)}
   @media (max-width:1000px){ .grid,.grid.g3{grid-template-columns:repeat(2,1fr)} .kpis{grid-template-columns:repeat(3,1fr)} }
@@ -124,6 +130,13 @@
   </div>
   <div class="tw"><table id="tiers"><thead><tr><th>Tier</th><th>App Store</th><th>Notes</th><th>Stripe</th><th>Yearly</th><th>Active</th><th>Ending ≤ 7 d</th><th>Disputed</th></tr></thead><tbody></tbody></table></div>
   <div class="tw"><table id="notes"><thead><tr><th>Month</th><th>Tier</th><th>Minted</th><th>of which test</th><th>Spent</th><th>Outstanding</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>Support · reports <span id="tWaiting" class="pill" hidden></span></h2>
+  <div class="card">
+    <div class="tw"><table id="tickets"><thead><tr><th>Ticket</th><th>Category</th><th>Subject</th><th>Stands</th><th>Messages</th><th>With</th><th>Changed</th></tr></thead><tbody></tbody></table></div>
+    <div id="ticket"></div>
+    <p class="hint">Reports sent from the app over the mixnet. Nobody is behind one unless an account is shown, and that account signed the report itself. The person is not notified of an answer: they find it when they open Support in the app. Closed reports go after 30 days.</p>
+  </div>
 
   <h2>Support · one account</h2>
   <div class="card">

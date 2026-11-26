@@ -118,7 +118,7 @@
   .importbtn:hover{border-color:var(--mix);color:var(--mix)}
   .railhead{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
     color:var(--muted);padding:6px 14px;margin-top:6px}
-  .sessions{overflow-y:auto;flex:1 1 auto;min-height:0;padding:0 8px}
+  .sessions{overflow-y:auto;flex:1 1 auto;min-height:0;padding:12px 8px 0}
   .session{padding:9px 10px;border-radius:8px;cursor:pointer;margin-bottom:2px;display:flex;
     flex-direction:column;gap:2px;border:1px solid transparent;position:relative}
   .session:hover{background:var(--surface-2)}
@@ -802,7 +802,12 @@
   .modal .mh{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
   .modal .mh .ttl{font-family:var(--display);font-weight:700;font-size:16px}
   .modal .mh .ttl b{color:var(--mix)}
-  .modal .mh .x{cursor:pointer;color:var(--muted);font-size:20px;line-height:1}
+  /* A finger's width to hit (44px), without the header growing: the ✕ was its own
+     20px glyph and took several taps (2026-11-26). */
+  .modal .mh .x{cursor:pointer;color:var(--muted);font-size:20px;line-height:1;width:44px;height:44px;margin:-12px -12px -12px 0;
+    display:flex;align-items:center;justify-content:center;flex:none;border-radius:10px;-webkit-tap-highlight-color:transparent}
+  .modal .mh .x:active{background:var(--surface-2);color:var(--bone)}
+  .modal .mnote{padding:9px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--mix) 9%,transparent);color:var(--bone);font-family:var(--mono);font-size:11.5px;line-height:1.5;flex:none}
   .modal .mb{padding:16px 20px;overflow-y:auto}
   .modal .mb p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.55}
   .modal pre{background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--bone);overflow-x:auto;white-space:pre-wrap;margin:0}
@@ -818,7 +823,7 @@
      leave a second header (and a second ✕) showing. */
   .modal .mh-root{display:flex;align-items:center;justify-content:space-between;flex:1 1 auto}
   .modal .mh-nav{display:none;align-items:center;gap:10px}
-  .modal .mh .mback{cursor:pointer;color:var(--mix);font-family:var(--mono);font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .modal .mh .mback{cursor:pointer;color:var(--mix);font-family:var(--mono);font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap;min-height:44px;margin:-12px 0 -12px -10px;padding:0 10px}
   .modal .mh .mnav-ttl{font-family:var(--display);font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .modal.subopen .mh-root{display:none}
   .modal.subopen .mh-nav{display:flex}
@@ -1003,7 +1008,7 @@
     .railscrim{position:fixed;inset:0;z-index:55;background:rgba(10,8,6,.6)}
     body.railopen .railscrim{display:block}
     .rail .newbtn,.rail .importbtn,.ticket .refill{min-height:44px}
-    .ticket{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+    .ticket{padding-bottom:max(calc(env(safe-area-inset-bottom,0px) - 10px), 14px)}
     .topbar{padding:8px 12px;gap:10px;align-items:stretch}   /* model + route boxes equal height */
     .model{flex:1 1 0;min-width:0;display:flex}
     .model .sel{min-height:44px;flex:1;min-width:0}
@@ -1171,11 +1176,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 
 <div class="app">
   <aside class="rail">
+    <div class="sessions" id="sessions"></div>
+    <!-- Below the chats, by the thumb, since 2026-11-26 (it stood above them). -->
     <div class="pad">
       <button class="newbtn" data-click="newChat"><span class="plus">+</span> New conversation</button>
     </div>
-    <div class="railhead">On this device <span id="saveStatus" style="color:var(--mix);opacity:0;transition:opacity .2s">· saved ✓</span></div>
-    <div class="sessions" id="sessions"></div>
     <div class="ticket">
       <div class="row"><span class="lbl">Balance</span><span class="bal" id="bal">0<small> TOKU</small></span></div>
       <div class="bar"><i id="balbar"></i></div>
@@ -1355,7 +1360,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     <div class="mb">
 
       <div id="supPaneForm">
-        <p class="lead" style="margin:0 0 14px">Goes to us through the mixnet, like your questions — we never learn where it came from. <b>No account and no e-mail address:</b> the answer comes back here, under “Your reports”.</p>
+        <p class="lead" style="margin:0 0 14px">Goes to us through the mixnet, like your questions — we never learn where it came from. <b>No e-mail address, and no account unless you add it:</b> the answer comes back here, under “Your reports”.</p>
 
         <p class="pagelead" style="margin:0 0 8px">What is this about?</p>
         <div class="kseg" id="supCats" style="flex-wrap:wrap">
@@ -1383,12 +1388,22 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         <label class="setrow" id="supDiagRow" style="margin-top:9px"><input type="checkbox" id="supDiag" checked><span><b>Attach diagnostics</b><small id="supDiagSmall">Eight lines about this build — version, system, gateway, the last error. Never your prompts, your balance, your account or any device id.</small></span></label>
         <details class="why" id="supDiagWhy" style="margin:2px 0 0"><summary><span class="chev">›</span> Show exactly what would be sent</summary><div class="body"><pre id="supDiagText" style="white-space:pre-wrap;font-family:var(--mono);font-size:11.5px;margin:0"></pre></div></details>
 
+        <!-- The account's id, for a question about a balance or a plan: we can look an
+             account up only by it. Sent when ticked, and always with a payment question
+             (it cannot be answered without); never otherwise (2026-11-26). -->
+        <div id="supAcctRow" style="display:none">
+          <label class="setrow" style="margin-top:9px"><input type="checkbox" id="supAcct" data-change="supAcctPaint"><span><b>Send my account ID</b><small id="supAcctSmall"></small></span></label>
+          <div id="supAcctId" style="font-family:var(--mono);font-size:10.5px;color:var(--muted);word-break:break-all;line-height:1.5;margin:4px 2px 0;user-select:all;-webkit-user-select:all"></div>
+        </div>
+
         <div class="btnrow" style="margin-top:14px"><button class="btn primary" id="supSendBtn" type="button" data-click="supSend">Send</button><button class="btn" type="button" data-click="openSupportList">Your reports</button></div>
+        <p class="mpdesc" style="margin:10px 0 0">The answer comes back here, under “Your reports”. <b>Nothing will notify you</b> — open Support again to look for it.</p>
         <p class="hint" id="supStatus" style="margin:10px 0 0"></p>
       </div>
 
       <div id="supPaneList" style="display:none">
         <p class="lead" style="margin:0 0 14px">Reports sent from this device. They live here and nowhere else — there is no account behind them, so a report cannot follow you to another device.</p>
+        <p class="hint" id="supListStatus" style="margin:0 0 10px"></p>
         <div id="supThreads"></div>
         <div class="btnrow" style="margin-top:12px"><button class="btn primary" type="button" data-click="openSupportForm">New report</button></div>
       </div>
@@ -1396,7 +1411,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       <div id="supPaneThread" style="display:none">
         <div id="supMsgs"></div>
         <textarea class="idf" id="supReply" maxlength="4000" rows="3" placeholder="Write back…" style="margin:12px 0 0;max-width:none;resize:vertical;font-family:var(--body);letter-spacing:normal;font-size:14px"></textarea>
-        <div class="btnrow" style="margin-top:9px"><button class="btn primary" type="button" data-click="supSendReply">Send</button><button class="btn" type="button" data-click="openSupportList">Back</button></div>
+        <div class="btnrow" style="margin-top:9px"><button class="btn primary" type="button" data-click="supSendReply">Send</button><button class="btn" type="button" data-click="openSupportList">Back</button><button class="btn" type="button" data-click="supForget">Remove from this device</button></div>
         <p class="hint" id="supThreadStatus" style="margin:10px 0 0"></p>
       </div>
 
@@ -2328,6 +2343,21 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     $("price").textContent=text; $("price").title="";
     $("tok").textContent=""; $("billNote").textContent="";
   }
+  // What an action answers with, said where the person is looking: in the sheet that is
+  // open (a line under its header), else in the line under the composer. Until 2026-11-26
+  // a change made in Settings or the Memory Palace answered in the line BEHIND the sheet.
+  let sheetNoteTimer = null;
+  function sheetOpen(){ const a = [...document.querySelectorAll(".scrim.open .modal")]; return a.length ? a[a.length-1] : null; }
+  function sheetNote(modal, text){
+    document.querySelectorAll(".mnote").forEach(n=>n.remove());
+    clearTimeout(sheetNoteTimer);
+    if(!text) return;
+    const n = document.createElement("div"); n.className = "mnote"; n.setAttribute("role","status"); n.textContent = text;
+    const mh = modal.querySelector(".mh");
+    if(mh && mh.nextSibling) modal.insertBefore(n, mh.nextSibling); else modal.appendChild(n);
+    sheetNoteTimer = setTimeout(()=>n.remove(), 7000);
+  }
+  function say(text){ const m = sheetOpen(); if(m) sheetNote(m, text); else setStatus(text); }
   function setPrice(usage){
     const frame = usage && usage.billing;
     if(!frame){ setStatus(usage ? formatTokens(usage) : "done"); return; }
@@ -3156,9 +3186,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   async function rememberSession(id){
     try{
       const s = (current && current.id===id) ? current : await Vault.load(id);
-      if(!s || !(s.messages && s.messages.length)){ setStatus(t("palace.menu.nothing")); return; }
+      if(!s || !(s.messages && s.messages.length)){ say(t("palace.menu.nothing")); return; }
       await palaceExtract(s, { manual:true });
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    }catch(e){ say("memory: "+((e&&e.message)||e)); }
   }
   async function persist(firstPrompt){
     if(!current) return;
@@ -3422,9 +3452,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   }
   async function copyResumeLog(){
     if(!isTauri()) return;
-    try{ const r=await Backend.resumeStats(); const txt=(r&&r.log)||""; if(!txt){ setStatus("resume log is empty"); return; }
-      await navigator.clipboard.writeText(txt); setStatus(`resume log copied · ${txt.split("\n").length} lines`); }
-    catch(e){ setStatus("could not copy: "+((e&&e.message)||e)); }
+    try{ const r=await Backend.resumeStats(); const txt=(r&&r.log)||""; if(!txt){ say("resume log is empty"); return; }
+      await navigator.clipboard.writeText(txt); say(`resume log copied · ${txt.split("\n").length} lines`); }
+    catch(e){ say("could not copy: "+((e&&e.message)||e)); }
   }
   // Manual retry: resets the backoff and brings the overlay back.
   function rebuildRoute(){ clearAutoRetry(); autoRetryN=0; routeQuiet=false; routeClose(); mixState="ok"; appResumed(0, true); }
@@ -3503,7 +3533,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     samples.sort((a,b)=>a-b);
     const median=samples[Math.floor(samples.length/2)];
     if(out) out.textContent=`${samples.map(v=>v+" ms").join(" · ")} — median ${median} ms`;
-    setStatus(`mixnet ping: median ${median} ms over ${samples.length} samples`);
+    say(`mixnet ping: median ${median} ms over ${samples.length} samples`);
   }
 
   // ---------- mixnet route (entry/exit gateways + flags) ----------
@@ -3650,7 +3680,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       routeCache.random = !!(r && r.entry_random); routeCache.chosen = (r && r.entry_gateway) || null;
       const f=$("gwFilter"); renderGwList(f?f.value:"");
       await refreshRoute();
-      setStatus(on ? "entry gateway: random on every connect" : "entry gateway pinned — reconnects on next message");
+      say(on ? "entry gateway: random on every connect" : "entry gateway pinned — reconnects on next message");
     }catch(e){ el.checked = !on; if(st) st.textContent = "failed: "+(e.message||e); }
   }
   async function chooseGateway(id){
@@ -3662,7 +3692,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // The client reconnects on the next request; reflect the choice now and
       // refresh the real gateway once a request has re-established the route.
       await refreshRoute();
-      setStatus(id?("entry gateway set — reconnects on next message"):("entry gateway set to automatic"));
+      say(id?("entry gateway set — reconnects on next message"):("entry gateway set to automatic"));
     }catch(e){ if(st) st.textContent = "failed: "+(e.message||e); }
   }
   function showExitInfo(){
@@ -4430,10 +4460,18 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // Remember the gate: openScrim closes every other sheet, and a gated app must land
     // back behind the gate when support is done, not in a usable-looking app.
     supGateWasOpen = $("updScrim").classList.contains("open");
-    supShowPane("form");
     $("supStatus").textContent = "";
     refreshSupDiag();
+    supAcctPaint();
     openScrim("supScrim");
+    // What this device knows at once; then the enclave is asked, over a route of its own.
+    // With reports open, they come first: is there an answer?
+    supShowPane("form");
+    Backend.supportList().then(l=>{
+      supThreadsCache = (l && l.threads) || [];
+      if(supThreadsCache.length && $("supScrim").classList.contains("open") && $("supPaneForm").style.display !== "none" && !$("supBody").value.trim()) openSupportList();
+      paintSupDot();
+    }).catch(()=>{});
     supRefresh();
   }
   function closeSupport(){
@@ -4441,10 +4479,21 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(supGateWasOpen){ supGateWasOpen = false; $("updScrim").classList.add("open"); }
   }
   function openSupportForm(){ supShowPane("form"); }
-  function openSupportList(){ supShowPane("list"); renderSupThreads(); }
+  function openSupportList(){ supShowPane("list"); if(!/^looking/.test($("supListStatus").textContent)) $("supListStatus").textContent = ""; renderSupThreads(); }
+  // The account goes along when ticked, and always with a payment question.
+  function supAcctPaint(){
+    const aid = (account && account.accountId) || "", pay = supCategory === "payment";
+    $("supAcctRow").style.display = (aid || pay) ? "" : "none";
+    const box = $("supAcct"); box.disabled = pay || !aid; if(pay) box.checked = !!aid;
+    $("supAcctId").textContent = (box.checked && aid) ? aid : "";
+    $("supAcctSmall").textContent = !aid ? "A question about a payment needs an account. Create or restore one first."
+      : pay ? "Always sent with a payment question: we can find your plan and balance only by it."
+      : "Only if this is about your balance or your plan. It ties this report to your account, so leave it off for anything else.";
+  }
   function supCat(el){
     supCategory = el.dataset.cat || "technical";
     document.querySelectorAll("#supCats .mchip").forEach(c => c.classList.toggle("on", c===el));
+    supAcctPaint();
   }
   async function refreshSupDiag(){
     try{ $("supDiagText").textContent = await Backend.supportDiag(supLastTrouble); }
@@ -4510,18 +4559,48 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     btn.disabled = true; $("supStatus").textContent = "sending through the mix…";
     try{
       const diag = $("supDiag").checked ? ($("supDiagText").textContent || null) : null;
-      const image = supImage ? bytesToB64(supImage.bytes) : null;
-      const r = await Backend.supportSend(supCategory, subject || "(no subject)", body, diag, image);
-      $("supSubject").value = ""; $("supBody").value = ""; supShotClear();
-      $("supStatus").innerHTML = "Sent as <b>" + esc(String(r && r.ticket || "")) + "</b>. The answer comes back here — no e-mail needed.";
-      await supRefresh();
+      const pay = supCategory === "payment", aid = (account && account.accountId) || "";
+      if(pay && !aid){ $("supStatus").textContent = "a question about a payment needs an account — create or restore one first"; return; }
+      const image = supImage ? bytesToB64(await supFitShot(supImage.bytes)) : null;
+      const r = await Backend.supportSend(supCategory, subject || "(no subject)", body, diag, image, pay || $("supAcct").checked);
+      $("supSubject").value = ""; $("supBody").value = ""; supShotClear(); $("supAcct").checked = false; supAcctPaint();
+      const l = await Backend.supportList().catch(()=>null); supThreadsCache = (l && l.threads) || supThreadsCache;
+      openSupportList();
+      $("supListStatus").innerHTML = "Sent as <b>" + esc(String(r && r.ticket || "")) + "</b>. We answer here. <b>Nothing will notify you</b> — open Support again to look for the answer.";
     }catch(e){ $("supStatus").textContent = "could not send: " + ((e&&e.message)||e); }
     finally{ btn.disabled = false; }
   }
 
+  // One screenshot, small enough for the enclave to keep (220 KB): narrower and coarser
+  // until it fits. A screenshot of an app stays readable far below that.
+  const SUP_SHOT_MAX = 210 * 1024;
+  async function supFitShot(bytes){
+    if(bytes.length <= SUP_SHOT_MAX) return bytes;
+    const url = URL.createObjectURL(new Blob([bytes], { type:"image/jpeg" }));
+    try{
+      const img = await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("the screenshot could not be read")); im.src=url; });
+      for(const [edge, q] of [[1600,.7],[1280,.7],[1280,.5],[1024,.5],[800,.5],[800,.35],[640,.35],[480,.3]]){
+        const k = Math.min(1, edge/Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth*k)); c.height = Math.max(1, Math.round(img.naturalHeight*k));
+        const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0,0,c.width,c.height); cx.drawImage(img,0,0,c.width,c.height);
+        const out = b64ToBytes(c.toDataURL("image/jpeg", q).split(",")[1]);
+        if(out.length <= SUP_SHOT_MAX) return out;
+      }
+      throw new Error("the screenshot could not be made small enough");
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function supForget(){
+    if(!supOpenId) return;
+    try{ const l = await Backend.supportForget(supOpenId); supThreadsCache = (l && l.threads) || []; }catch(_){}
+    openSupportList(); paintSupDot();
+  }
   function supAgo(ms){
     const m = Math.max(0, Math.round((Date.now()-ms)/60000));
     return m<60 ? m+" min ago" : m<1440 ? Math.round(m/60)+" h ago" : Math.round(m/1440)+" d ago";
+  }
+  // Where a report stands, in the words of someone waiting for an answer.
+  function supStateText(t){
+    return t.gone ? "no longer kept" : t.status === "sending" ? "not sent" : t.unread ? "new answer" : t.status === "closed" ? "closed" : t.status === "answered" ? "answered" : t.answered ? "your reply sent, no answer yet" : "no answer yet";
   }
   function renderSupThreads(){
     const box = $("supThreads");
@@ -4529,7 +4608,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     box.innerHTML = supThreadsCache.map(t =>
       '<div class="setrow" style="cursor:pointer" data-click="supOpenThread" data-click-pass="this" data-id="'+escAttr(t.id)+'">'
       + '<span><b>' + esc(t.id) + (t.unread ? ' <span style="color:var(--mix)">●</span>' : '') + '</b>'
-      + '<small>' + esc(t.subject||"") + ' · ' + esc(t.status||"open") + ' · ' + esc(supAgo(t.at)) + '</small></span>'
+      + '<small>' + esc(t.subject||"") + ' · ' + esc(supStateText(t)) + ' · ' + esc(supAgo(t.at)) + '</small></span>'
       + '<span class="chev">›</span></div>').join("");
   }
   async function supOpenThread(el){
@@ -4555,9 +4634,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!text || !supOpenId) return;
     $("supThreadStatus").textContent = "sending…";
     try{
-      await Backend.supportFetch(supOpenId, text);
+      const r = await Backend.supportFetch(supOpenId, text);
+      supThreadsCache = (r && r.threads) || supThreadsCache;
       $("supReply").value = "";
-      await supRefresh();
       renderSupThread();
       $("supThreadStatus").textContent = "sent";
     }catch(e){ $("supThreadStatus").textContent = "could not send: " + ((e&&e.message)||e); }
@@ -4565,13 +4644,17 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   /// Collect anything waiting and repaint. Cheap; runs when the sheet opens and once at
   /// start-up, which is the whole of the "push" this design has.
   async function supRefresh(){
+    const said = $("supListStatus");
+    try{ const l = await Backend.supportList(); supThreadsCache = (l && l.threads) || []; }catch(_){}
+    renderSupThreads(); paintSupDot();
+    if(!supThreadsCache.some(t=>!t.gone)) return;
+    if(said && !said.innerHTML) said.textContent = "looking for answers over the mixnet…";
     try{
       const r = await Backend.supportFetch(null, null);
       supThreadsCache = (r && r.threads) || [];
-    }catch(_){
-      try{ const l = await Backend.supportList(); supThreadsCache = (l && l.threads) || []; }catch(__){}
-    }
-    renderSupThreads();
+      if(said && /^looking/.test(said.textContent)) said.textContent = "";
+    }catch(e){ if(said) said.textContent = "could not look for answers: " + ((e&&e.message)||e); }
+    renderSupThreads(); if($("supPaneThread").style.display !== "none") renderSupThread();
     paintSupDot();
   }
   async function supRefreshQuiet(){
@@ -4894,8 +4977,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         + doors.map((d,i)=>doorRow(d.address, d.name || `Door ${i+1}`, d.gateway || "", true, chosen===d.address, DOOR_FLAGS[d.name] || "")).join("");
       host.querySelectorAll("input[name=door]").forEach(el=>{
         el.onchange = async ()=>{
-          try{ await Backend.setEnclaveDoor(el.dataset.door || null); setStatus(el.dataset.door ? "door changed — reconnecting" : "any door — reconnecting"); }
-          catch(e){ setStatus((e&&e.message)||String(e)); }
+          try{ await Backend.setEnclaveDoor(el.dataset.door || null); say(el.dataset.door ? "door changed — reconnecting" : "any door — reconnecting"); }
+          catch(e){ say((e&&e.message)||String(e)); }
           fillDoors();
         };
       });
@@ -5317,7 +5400,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   /// service starts at once, and the terms promise that no order goes out without them.
   function renderWebPlanSheet(box){
     if(planErr || !planList){
-      box.innerHTML = `<p class="hint">${esc(planErr || "Loading plans…")}</p>`;
+      box.innerHTML = `<p class="hint">${esc(planErr || "Loading plans over mixnet…")}</p>`;
       return;
     }
     if(planWait){
@@ -5795,7 +5878,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const running = !!(current && messages.length);
     const verdict = running ? switchVerdict(from, to, current.spaceWas || "") : (from === to ? "same" : "ok");
     if(verdict === "same") return;
-    if(busy){ setStatus("wait for the current answer to finish before changing the Space"); return; }
+    if(busy){ say("wait for the current answer to finish before changing the Space"); return; }
     if(verdict === "new"){
       palConfirm(t("palace.space.new_title", { to: palSpaceTitle(to) }), t(to === CONFIDENTIAL ? "palace.space.new_warn_conf" : "palace.space.new_warn_general"),
         async ()=>{ await newChat(); if(!busy) palSetSpace(to); }, t("palace.space.new_chat", { to: palSpaceTitle(to) }));
@@ -5826,12 +5909,12 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const st = palStatus.state || "locked";
     const hidden = st === "off";
     el.style.display = hidden ? "none" : "";
-    el.className = "palind " + st;
+    el.className = "palind " + (palExtracting && !["off","locked","none"].includes(st) ? "syncing" : st);   // looking at a chat for memory pulses like a sync
     const said = palStateText();
     el.title = said;
     el.setAttribute("aria-label", t("palace.name") + " · " + said);
     const mark = $("palIndMark");
-    if(mark) mark.textContent = st==="up_to_date" ? "✓" : st==="pending_upload" || st==="error" ? "!" : st==="offline" ? "⌀" : st==="local_only" ? "⌂" : "";
+    if(mark) mark.textContent = el.className.endsWith(" syncing") ? "" : st==="up_to_date" ? "✓" : st==="pending_upload" || st==="error" ? "!" : st==="offline" ? "⌀" : st==="local_only" ? "⌂" : "";
     const b = $("palBtnText"); if(b) b.textContent = t("palace.name");
     renderSpaceChip();
   }
@@ -5849,6 +5932,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 
   let toastTimer = null;
   function palToast(text, actions = []){
+    const sheet = sheetOpen(); if(sheet && !actions.length){ sheetNote(sheet, text); return; }
     const el = $("palToast"); if(!el) return;
     clearTimeout(toastTimer);
     el.innerHTML = `<span>${esc(text)}</span>` + actions.map(a=>`<button class="ta" data-click="${escAttr(a.fn)}">${esc(a.label)}</button>`).join("");
@@ -5861,26 +5945,18 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const was = palStatus.state;
     palStatus = st || palStatus;
     renderPalInd();
-    if(st.phase === "start" && !palFirstSyncSeen) showPalLine(t("palace.sync.syncing"));
+    // What the palace does by itself is told by the brain in the button and in its log:
+    // no line over the composer and no toast (until 2026-11-26 it used four places).
     if(st.phase === "done"){
       const first = !palFirstSyncSeen; palFirstSyncSeen = true;
       const n = Number(st.changes)||0;
       if(n > 0){
         palaceRefresh().then(()=>{ if($("palScrim").classList.contains("open")) renderPalace(); });
-        const msg = n === 1 ? t("palace.sync.remote1") : t("palace.sync.remote", { n });
-        showPalLine(msg, { hideAfter: 4000 });   // and in the palace's log; no toast
-      } else if(first){
-        showPalLine(t("palace.sync.up_to_date"), { hideAfter: 2000 });
       }
+      void first;
     }
     if(st.phase === "failed"){
-      if(!palFirstSyncSeen && st.state === "offline") showPalLine(t("palace.sync.offline"), { hideAfter: 4000 });
-      palFirstSyncSeen = true;
-      // A toast only once the retries are used up, and not every five seconds after that.
-      if(st.state === "error" && Date.now() - palFailToastAt > 30*60_000){
-        palFailToastAt = Date.now();
-        palToast(t("palace.sync.failed_toast"), [{ fn:"palaceSyncNow", label:t("palace.sync.now") }]);
-      }
+      palFirstSyncSeen = true;      // the red mark on the brain says it; "Sync now" is on the palace's screen
     }
     if($("palScrim").classList.contains("open")) renderPalaceHead();
   }
@@ -5923,7 +5999,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       palStatus = await Backend.palaceSetConfig(choice !== "no", choice === "local");
       renderPalInd();
       if(choice !== "no"){ await palaceRefresh(); if(choice === "on") Backend.palaceSync(false).catch(()=>{}); }
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    }catch(e){ say("memory: "+((e&&e.message)||e)); }
   }
   // The one button: with the palace on, the choice of this chat's memory (and from there
   // the palace); before that, the palace itself — which asks whether to turn it on.
@@ -6033,10 +6109,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!palOn()){ if(manual) openPalace(); return; }
     // What is found goes into the Space the chat is in, and no other.
     const space = palSpaceId(sess);
-    if(!space){ if(manual) setStatus(t("palace.screen.incognito_hint")); return; }
+    if(!space){ if(manual) say(t("palace.screen.incognito_hint")); return; }
     if(palOpts().updates === "off" && !manual) return;
     // Never beside a question in flight: it would wait behind it on the one connection.
-    if(palExtracting || busy){ if(manual) setStatus("wait for the current answer to finish"); return; }
+    if(palExtracting || busy){ if(manual) say("wait for the current answer to finish"); return; }
     const b = await palNextBatch(sess);
     if(!b.vendor || !worthExtracting(b.turns)){ if(manual) palToast(t("palace.menu.nothing")); return; }
     if(manual) palToast(t("palace.menu.saving"));
@@ -6048,7 +6124,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const model = extractionModel(g.vendor);
     if(!model) return;
     palExtracting = true; renderPalInd();
-    const el = $("palLine"); if(el){ el.innerHTML = `<span>${esc(t("palace.status.palace_update"))}</span>`; el.style.display=""; }
     try{
       await palaceRefresh();
       const sp = spaceOf(palData, space);
@@ -6089,7 +6164,6 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       if(manual) palToast(String((e&&e.message)||e).replace(/^NO_CREDIT:\s*/, ""));
     }finally{
       palExtracting = false; renderPalInd();
-      hidePalLine();
     }
   }
   // "Not saved: …" — each reason once, in words.
@@ -6144,7 +6218,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     closePalDiff();
     palDiffState = null;
     if(!ops.length) return;
-    try{ await palApplyLogged(st.space, ops, st.skipped); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    try{ await palApplyLogged(st.space, ops, st.skipped); }catch(e){ say("memory: "+((e&&e.message)||e)); }
   }
   function palAskDiscard(){ palDiffState = null; closePalDiff(); }
 
@@ -6276,7 +6350,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       await Backend.palaceApply(e.space, inverseOps(e.applied));
       const r = await Backend.palaceLog({ op:"undone", id: e.id });
       if(r && r.palace) palData = r.palace;
-    }catch(err){ setStatus("memory: "+((err&&err.message)||err)); }
+    }catch(err){ say("memory: "+((err&&err.message)||err)); }
     renderPalace();
   }
   async function palLogClear(){
@@ -6287,7 +6361,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     try{
       const r = await Backend.palaceApply(space, ops);
       if(r && r.palace) palData = r.palace;
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    }catch(e){ say("memory: "+((e&&e.message)||e)); }
     renderPalace();
   }
   const palFileOf = (el)=> ((spaceOf(palData, el.dataset.sid)||{}).files||[]).find(x=>x.id===el.dataset.fid);
@@ -6314,7 +6388,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       await Backend.palaceApply(to, [{ op:"add", newFileTitle: f.title, newFileDescription: f.description||"", text: l.text, neverSend: !!l.neverSend }]);
       const r = await Backend.palaceApply(el.dataset.sid, [{ op:"delete", fileId: f.id, lineId: l.id }]);
       if(r && r.palace) palData = r.palace;
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    }catch(e){ say("memory: "+((e&&e.message)||e)); }
     renderPalace();
   }
   async function palToggle(el){
@@ -6322,7 +6396,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const enabled = k === "enabled" ? !!el.checked : !!palStatus.enabled;
     const localOnly = k === "localOnly" ? !!el.checked : !!palStatus.localOnly;
     const synced = !!palStatus.enabled && !palStatus.localOnly;
-    try{ palStatus = await Backend.palaceSetConfig(enabled, localOnly); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    try{ palStatus = await Backend.palaceSetConfig(enabled, localOnly); }catch(e){ say("memory: "+((e&&e.message)||e)); }
     renderPalInd();
     // A new session — and with it what waits going up — only when syncing was just turned
     // ON: any other switch must not send this session's facts up early.
@@ -6374,7 +6448,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         catch(_){
           const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=name; a.click(); URL.revokeObjectURL(a.href);
         }
-      }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+      }catch(e){ say("memory: "+((e&&e.message)||e)); }
     });
   }
   function palaceImportTap(){ $("palImportFile").click(); }
@@ -6386,14 +6460,14 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       const r = await Backend.palaceImport(data);
       await palaceRefresh(); renderPalace();
       palToast(t("palace.screen.imported", { n: Number(r && r.imported) || 0 }));
-    }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
+    }catch(e){ say("memory: "+((e&&e.message)||e)); }
   }
 
   // expose for inline handlers
   Object.assign(window,{
     toggleGwRandom, tapVersion, hideDev, openPlans, closePlans, loadPlans, selectPlan, planPeriod,
     subscribePlan, restorePurchases, changeWebPlan, togglePlanConsent, reopenPlanCheckout, abandonPlanCheckout, pickModel,
-    copyPhrase, newChat, openSession, deleteSession, toggleMenu, selectModelIdx, autogrow,
+    supAcctPaint, supForget, copyPhrase, newChat, openSession, deleteSession, toggleMenu, selectModelIdx, autogrow,
     onKey, sendMsg, retryMsg, rememberSession,
     cancelMsg, resendMsg, showDismissed, retrieveMsg, openConnSheet, closeConnSheet, rebuildRoute,
     rebuildRouteFromSheet, copyResumeLog, routeDismiss, iterateImg, openBuy, closeBuy, openAccount,
@@ -6471,12 +6545,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // next start. The Settings toggle re-arms it ("1"/missing = show, "0" = don't).
   const TUT_KEY = "scrai.tutorial";
   function tutorialEnabled(){ try{ return localStorage.getItem(TUT_KEY) !== "0"; }catch(_){ return true; } }
+  // Welcome, then the four things to do, in the order they are done (2026-11-26: the
+  // plan as a subscription, the two memories; the enclave is said in the welcome).
+  const tutPay = () => isIOSNative() ? "billed through the <b>App Store</b>" : "paid by card on <b>Stripe's</b> page";
   const TUT_STEPS = [
-    { t:"Welcome to tokumai", x:"Private AI over the <b>Nym mixnet</b> — your prompts are mixed through relays, so nobody on the way learns who you are. No login, no tracking. Four quick steps and you're set." },
-    { t:"Create your account",   x:"Open <b>Account &amp; recovery</b> and create one. You get a <b>recovery phrase</b> — that phrase <i>is</i> your account and your balance. Write it down; no one can restore it for you." },
-    { t:"Sealed, even from us",  x:"Your balance and your questions are handled inside an <b>enclave</b>: a sealed machine running published code. The app checks its proof before sending anything — we run it, and still cannot look inside." },
-    { t:"Choose a plan",         x:"Tap <b>Get credit</b> and pick a plan. Every month brings a fresh allowance of <b>TOKU</b>, paid by card on Stripe's page — the enclave never learns more than that a plan was paid." },
-    { t:"Start chatting",        x:"That's it — ask anything. <b>Smart pruning</b> trims each request so it costs less — on this device." },
+    { t:"Welcome to tokumai", x:"Private AI over the <b>Nym mixnet</b>: your questions are mixed through relays, so nobody on the way learns who asked. They are handled in a sealed <b>enclave</b> that even we cannot look into. No email, no password. Four steps and you're set." },
+    { t:"1 · Create your account", x:"Open the menu, then <b>Account &amp; recovery</b>, and create one. You get a <b>recovery phrase</b> of 24 words: that phrase <i>is</i> your account and your balance. Write it down. Nobody can restore it for you." },
+    { get x(){ return "Tap <b>Get credit</b> and pick a plan. It is a subscription, " + tutPay() + ": every month brings a fresh allowance of <b>TOKU</b>, and each answer takes a little of it. The menu shows what is left and when it resets."; }, t:"2 · Choose a plan" },
+    { t:"3 · Memory Palace, if you want it", x:"Turn it on under <b>Settings → Memory Palace</b>, or leave it off. It keeps facts you state, encrypted, on all your devices. <b>General</b> is for everything. <b>Confidential</b> is for health, money and your employer: kept apart, and it never stores who you are. You choose per chat with the button beside the model; <b>No memory</b> reads and keeps nothing." },
+    { t:"4 · Ask, or draw", x:"Pick a model at the top and ask anything, or pick an <b>image model</b> and describe a picture. Every model shows what an answer costs before you ask, and under each answer you see what it did cost." },
   ];
   // Screenshot-style step images (stand-ins; swap real PNGs later). ts- classes are
   // namespaced so nothing collides with the app's own CSS.
@@ -6484,9 +6561,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   const TUT_SHOTS = [
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">tokum<b>ai</b></span></div><div class="ts-b"><div class="ts-sw"><div class="ts-logo">tokum<b>ai</b></div><div class="ts-tag">Ask anything. Nobody can tie the question to you.</div><div class="ts-pill"><span class="ts-d"></span>routing through the mixnet · 5 hops</div></div></div></div>`,
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Account &amp; recovery</span></div><div class="ts-b"><div class="ts-mt">Your <b>account</b></div><div class="ts-phrase">${_tutWords.map((w,i)=>'<span><b>'+(i+1)+'</b>'+w+'</span>').join("")}</div><div class="ts-pbtn">Create account</div></div></div>`,
-    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Account · enclave</span></div><div class="ts-b"><div class="ts-mt">Sealed <b>enclave</b></div><div class="ts-drop"><div class="ts-opt ts-on">Code it runs · verified<span class="ts-c">✓</span></div><div class="ts-opt">Its own mixnet address · verified<span class="ts-c">✓</span></div></div></div></div>`,
-    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Choose your plan</span></div><div class="ts-b"><div class="ts-mt">Choose your <b>plan</b></div><div class="ts-tiers"><div class="ts-ti">€10<b>700k TOKU</b></div><div class="ts-ti ts-on">€20<b>1.5M TOKU</b></div><div class="ts-ti">€50<b>4.0M TOKU</b></div></div><div class="ts-meth"><span class="ts-on">a month</span><span>a year</span></div></div></div>`,
-    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">tokum<b>ai</b></span></div><div class="ts-b"><div class="ts-bub ts-u">Explain zero-knowledge proofs simply.</div><div class="ts-bub ts-a">You prove you know a secret without revealing it — like proving you know a password without ever typing it.</div><div class="ts-comp"><span>Message tokumai…</span><span class="ts-s">↑</span></div></div></div>`,
+    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Choose your plan</span></div><div class="ts-b"><div class="ts-mt">Choose your <b>plan</b></div><div class="ts-tiers"><div class="ts-ti">small<b>a month</b></div><div class="ts-ti ts-on">medium<b>a month</b></div><div class="ts-ti">large<b>a month</b></div></div><div class="ts-meth"><span class="ts-on">681.856 of 700.000 TOKU · resets 8 Dec</span></div></div></div>`,
+    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Memory of this chat</span></div><div class="ts-b"><div class="ts-mt">Memory <b>Palace</b></div><div class="ts-drop"><div class="ts-opt ts-on">General<span class="ts-c">everyday memory</span></div><div class="ts-opt">🔒 Confidential<span class="ts-c">health · money · work</span></div><div class="ts-opt">No memory<span class="ts-c">reads nothing, keeps nothing</span></div></div></div></div>`,
+    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">tokum<b>ai</b></span></div><div class="ts-b"><div class="ts-bub ts-u">Explain zero-knowledge proofs simply.</div><div class="ts-bub ts-a">You prove you know a secret without revealing it — like proving you know a password without ever typing it.</div><div class="ts-comp"><span>Ask anything… or create an image</span><span class="ts-s">↑</span></div></div></div>`,
   ];
   let tutI = 0, tutW = 0, tutWired = false;
   function tutMeasure(){ const s=$("tutShots"); tutW = s ? s.clientWidth : 0; }
@@ -6495,7 +6572,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     tutMeasure();
     track.classList.toggle("nodrag", !anim);
     track.style.transform = "translateX("+(-tutI*tutW)+"px)";
-    $("tutCount").textContent = "Step "+(tutI+1)+" of "+TUT_STEPS.length;
+    $("tutCount").textContent = tutI===0 ? "Before you start" : "Step "+tutI+" of "+(TUT_STEPS.length-1);
     $("tutTitle").textContent = TUT_STEPS[tutI].t;
     $("tutText").innerHTML = TUT_STEPS[tutI].x;
     document.querySelectorAll("#tutDots i").forEach((d,j)=>d.classList.toggle("on", j===tutI));

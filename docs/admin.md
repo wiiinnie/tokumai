@@ -14,6 +14,7 @@ loaded from outside.
 | Alarm | `aws cloudwatch describe-alarms` (profile `tokumai`) | state and reason of `tokumai-enclave-silent` |
 | Usage | `admin.usage` | requests, TOKU, estimated provider cost, declines per model and kind, today / 7 / 30 days; the last 48 hours as bars; accounts active today and yesterday (a count) |
 | Accounts and plans | `admin.plans` | accounts known to the book, plans by tier, rail, yearly; ending within seven days; disputed; notes minted and spent per month; revenue at list price |
+| Support, reports | `admin.tickets`, `admin.ticket*` | the reports sent from the app, read, answered and closed here ([support.md](support.md)) |
 | Support | `admin.account` | one account by the id the person sent in: balance, plan, past periods |
 | Host log | SSH | the lines of egress.log that matter |
 
@@ -41,5 +42,5 @@ TOKUMAI_ENCLAVE_TCP=127.0.0.1:7707 cargo run -p tokumai-server --bin tokumai-adm
 
 ## Not yet
 
-Stripe and App Store Connect reports (the real money), the website's statistics, the
-support ticket flow of the first console, and the actions (drain, fold the book now).
+Stripe and App Store Connect reports (the real money), the website's statistics, and the
+actions (drain, fold the book now).

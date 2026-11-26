@@ -319,3 +319,22 @@ async fn the_memory_palace_syncs_two_devices_and_the_model_reads_one_file() {
     messages.push(json!({ "role": "tool", "toolCallId": calls[0]["id"], "name": "read_memory", "content": "x".repeat(20_000) }));
     assert_eq!(call(&e, &s, &a, "chat", json!({ "model": "mock", "messages": messages, "memory": memory })).await["kind"], "error");
 }
+
+/// A support report as the app sends it: sealed, in an envelope signed by a key made for
+/// that one request, named by a secret; read back by the secret alone; and nothing of the
+/// operator's side answers anyone else.
+#[tokio::test]
+async fn a_support_report_goes_through_the_sealed_door_under_a_throwaway_key() {
+    let e = enclave(false);
+    let s = session(&e, &dev_policy()).await.unwrap();
+    let key = hex::encode([7u8; 32]);
+    let sent = call(&e, &s, &tokumai_core::account::create_account(), "support.send", json!({ "key": key, "category": "bug", "subject": "It hangs", "body": "At start." })).await;
+    assert_eq!(sent["kind"], "support.sent", "{sent}");
+    // Another envelope key, the same secret: the thread.
+    let read = call(&e, &s, &tokumai_core::account::create_account(), "support.read", json!({ "key": key })).await;
+    assert_eq!((read["kind"].as_str(), read["status"].as_str(), read["msgs"].as_array().map(|m| m.len())), (Some("support.thread"), Some("open"), Some(1)));
+    assert_eq!(read["ticket"], sent["ticket"]);
+    assert_eq!(e.tickets_waiting(), 1);
+    // The operator's list is not for an account that is not the operator's.
+    assert_eq!(call(&e, &s, &tokumai_core::account::create_account(), "admin.tickets", json!({})).await["kind"], "error");
+}

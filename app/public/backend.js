@@ -96,12 +96,13 @@ export const Backend = {
   appResumed: (hiddenMs, force) => invoke("app_resumed", { hiddenMs: Math.max(0, Math.round(hiddenMs || 0)), force: !!force }),
   mixnetHeartbeat: () => invoke("mixnet_heartbeat"),
 
-  // ---- support (the messages themselves come with a later version)
-  supportSend: () => invoke("support_send"),
+  // ---- support: reports through the mixnet, named by a secret this device keeps
+  supportSend: (category, subject, body, diag, image, withAccount) => invoke("support_send", { category, subject, body, diag: diag || null, image: image || null, withAccount: !!withAccount }),
   supportList: () => invoke("support_list"),
   supportDiag: (lastError) => invoke("support_diag", { lastError: lastError || null }),
-  supportFetch: () => Promise.resolve({ threads: [] }),
-  supportSeen: () => Promise.resolve(),
+  supportFetch: (id, text) => invoke("support_fetch", { id: id || null, text: text || null }),
+  supportSeen: (id) => invoke("support_seen", { id }),
+  supportForget: (id) => invoke("support_forget", { id }),
 
   // ---- the Memory Palace (palace.rs). The copy on this device is sealed under a key from
   // the phrase; the keys never come here, only the plaintext the interface shows. Every

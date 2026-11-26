@@ -41,6 +41,7 @@ pub mod service;
 pub mod state;
 pub mod stripe;
 pub mod subscriptions;
+pub mod support;
 pub mod witness;
 
 pub use service::{Enclave, Platform};

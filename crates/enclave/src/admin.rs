@@ -234,6 +234,8 @@ impl Enclave {
             "admin.usage" => self.admin_usage(now),
             "admin.plans" => self.admin_plans(now),
             "admin.account" => self.admin_account(body, now),
+            "admin.tickets" => self.admin_tickets(),
+            op if op.starts_with("admin.ticket") => self.admin_ticket(op, body, now),
             _ => error("unknown operation"),
         }
     }
@@ -262,6 +264,7 @@ impl Enclave {
             "book": { "generation": book.0, "record": book.1, "flushedGeneration": flushed.0, "flushedRecord": flushed.1, "sinceSnapshot": since, "holdsOpen": holds },
             "replies": { "count": replies, "bytes": reply_bytes },
             "working": self.working.load(std::sync::atomic::Ordering::Relaxed),
+            "ticketsWaiting": self.tickets_waiting(),
             "coverWaiting": self.cover.waiting_count(),
             "redemptionsLastHour": self.redemption_shaped_last_hour().0,
             "ghostsLastHour": self.redemption_shaped_last_hour().1,

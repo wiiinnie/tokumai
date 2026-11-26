@@ -116,6 +116,24 @@ pub const OFFERED_MODELS: &[&str] = &[
 /// Zero Data Retention). Shown to the user next to the model.
 pub const OPENAI_RETENTION_DAYS: u32 = 30;
 
+// ---- support (`support`) ---------------------------------------------------------------
+
+/// One message of a report, its subject, the diagnostics, and how many messages a thread holds.
+pub const SUPPORT_MAX_TEXT: usize = 4000;
+pub const SUPPORT_MAX_SUBJECT: usize = 200;
+pub const SUPPORT_MAX_DIAG: usize = 2000;
+pub const SUPPORT_MAX_MSGS: usize = 40;
+/// One screenshot per report, at most this large (the app scales it down to fit).
+pub const SUPPORT_MAX_SHOT_BYTES: usize = 220 * 1024;
+/// Every screenshot together; past it a report is kept without its picture.
+pub const SUPPORT_TOTAL_SHOT_BYTES: u64 = 100 * 1024 * 1024;
+/// A report has nobody behind it, so these two are what keeps one sender from filling the book.
+pub const SUPPORT_MAX_PER_HOUR: u64 = 30;
+pub const SUPPORT_MAX_THREADS: u64 = 2000;
+/// A closed thread is kept this long, any thread this long after its last message.
+pub const SUPPORT_KEEP_CLOSED_MS: u64 = 30 * 86_400_000;
+pub const SUPPORT_KEEP_MS: u64 = 180 * 86_400_000;
+
 // ---- the Memory Palace (`palace`, `memory`) --------------------------------------------
 
 /// One blob at most (a file of facts is a few kilobytes; this is generous).

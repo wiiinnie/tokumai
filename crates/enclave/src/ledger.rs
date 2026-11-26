@@ -44,6 +44,8 @@ const TABLES: &[(&str, &[&str])] = &[
     // namespace's signing key is registered on its first write.
     ("palace_ns", &["ns", "pub"]),
     ("palace", &["ns", "blob", "version", "ct", "size", "updated_ms"]),
+    // Support (`support`): a thread under the hash of a secret its device keeps.
+    ("support", &["id", "status", "created_ms", "updated_ms", "json", "shot"]),
 ];
 
 /// A value as it travels in a journal record. The book writes nothing else.
@@ -306,7 +308,9 @@ impl Ledger {
              CREATE TABLE IF NOT EXISTS tally (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS palace_ns (ns TEXT PRIMARY KEY, pub TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS palace (ns TEXT NOT NULL, blob TEXT NOT NULL, version INTEGER NOT NULL,
-                 ct TEXT NOT NULL, size INTEGER NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY (ns, blob));",
+                 ct TEXT NOT NULL, size INTEGER NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY (ns, blob));
+             CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, status TEXT NOT NULL, created_ms INTEGER NOT NULL,
+                 updated_ms INTEGER NOT NULL, json TEXT NOT NULL, shot TEXT NOT NULL);",
         )
         .map_err(|e| e.to_string())?;
         Ok(Ledger { conn, data_key, kept: None, replayed: 0 })
@@ -904,6 +908,80 @@ impl Ledger {
         Ok((namespaces as u64, blobs as u64, bytes as u64))
     }
 
+    // ---- support (see `support`) ---------------------------------------------------------
+    //
+    // A thread: its id (the hash of a secret the device keeps), where it stands ("open" =
+    // waiting for the operator, "answered", "closed"), when it was made and changed, what
+    // was written, and one screenshot at most. The screenshot has a column of its own so
+    // that an answer does not write it into the journal a second time.
+
+    pub fn support_get(&self, id: &str) -> Result<Option<SupportThread>, String> {
+        self.conn
+            .query_row("SELECT id, status, created_ms, updated_ms, json FROM support WHERE id = ?1", params![id], support_row)
+            .optional()
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn support_shot(&self, id: &str) -> Result<String, String> {
+        self.conn.query_row("SELECT shot FROM support WHERE id = ?1", params![id], |r| r.get(0)).optional().map(|s| s.unwrap_or_default()).map_err(|e| e.to_string())
+    }
+
+    /// Newest change first.
+    pub fn support_list(&self) -> Result<Vec<SupportThread>, String> {
+        let mut st = self.conn.prepare("SELECT id, status, created_ms, updated_ms, json FROM support ORDER BY updated_ms DESC LIMIT 500").map_err(|e| e.to_string())?;
+        let rows = st.query_map([], support_row).map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
+
+    /// A new thread (with its screenshot, possibly empty), or a thread's new state (`shot`
+    /// None: the screenshot stays as it is).
+    pub fn support_put(&self, id: &str, status: &str, created_ms: u64, updated_ms: u64, json: &str, shot: Option<&str>) -> Result<(), String> {
+        match shot {
+            Some(shot) => self.change(
+                "INSERT INTO support (id, status, created_ms, updated_ms, json, shot) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                vec![Val::S(id.into()), Val::S(status.into()), Val::I(created_ms as i64), Val::I(updated_ms as i64), Val::S(json.into()), Val::S(shot.into())],
+            ),
+            None => self.change(
+                "UPDATE support SET status = ?2, updated_ms = ?3, json = ?4 WHERE id = ?1",
+                vec![Val::S(id.into()), Val::S(status.into()), Val::I(updated_ms as i64), Val::S(json.into())],
+            ),
+        }
+        .map(|_| ())
+    }
+
+    pub fn support_status(&self, id: &str, status: &str, now_ms: u64) -> Result<(), String> {
+        match self.change("UPDATE support SET status = ?2, updated_ms = ?3 WHERE id = ?1", vec![Val::S(id.into()), Val::S(status.into()), Val::I(now_ms as i64)])? {
+            0 => Err("this report is no longer kept".into()),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn support_waiting(&self) -> Result<u64, String> {
+        self.conn.query_row("SELECT COUNT(*) FROM support WHERE status = 'open'", [], |r| r.get::<_, i64>(0)).map(|n| n as u64).map_err(|e| e.to_string())
+    }
+
+    /// (threads, bytes of all screenshots as stored, threads made since `since_ms`).
+    pub fn support_totals(&self, since_ms: u64) -> Result<(u64, u64, u64), String> {
+        let (threads, bytes): (i64, i64) = self
+            .conn
+            .query_row("SELECT COUNT(*), COALESCE(SUM(LENGTH(shot)), 0) FROM support", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|e| e.to_string())?;
+        let recent: i64 = self.conn.query_row("SELECT COUNT(*) FROM support WHERE created_ms > ?1", params![since_ms as i64], |r| r.get(0)).map_err(|e| e.to_string())?;
+        Ok((threads as u64, bytes as u64 * 3 / 4, recent as u64))
+    }
+
+    /// Closed threads not touched since `closed_before`, and any not touched since `any_before`.
+    pub fn support_purge(&self, closed_before: u64, any_before: u64) -> Result<(), String> {
+        let old: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM support WHERE (status = 'closed' AND updated_ms < ?1) OR updated_ms < ?2", params![closed_before as i64, any_before as i64], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        if old == 0 {
+            return Ok(());
+        }
+        self.change("DELETE FROM support WHERE (status = 'closed' AND updated_ms < ?1) OR updated_ms < ?2", vec![Val::I(closed_before as i64), Val::I(any_before as i64)]).map(|_| ())
+    }
+
     pub fn holds_open(&self) -> Result<u64, String> {
         self.conn.query_row("SELECT COUNT(*) FROM holds", [], |r| r.get::<_, i64>(0)).map(|n| n as u64).map_err(|e| e.to_string())
     }
@@ -920,6 +998,19 @@ impl Ledger {
             .map_err(|e| e.to_string())?;
         Ok(n == 1)
     }
+}
+
+/// A support thread as the book holds it (without its screenshot).
+pub struct SupportThread {
+    pub id: String,
+    pub status: String,
+    pub created_ms: u64,
+    pub updated_ms: u64,
+    pub json: String,
+}
+
+fn support_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SupportThread> {
+    Ok(SupportThread { id: r.get(0)?, status: r.get(1)?, created_ms: r.get::<_, i64>(2)? as u64, updated_ms: r.get::<_, i64>(3)? as u64, json: r.get(4)? })
 }
 
 /// How long a request nonce is remembered — longer than the window a request's timestamp may
