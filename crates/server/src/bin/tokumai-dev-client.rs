@@ -138,6 +138,25 @@ async fn main() {
         println!("dev.bytes: {got} bytes in {:.1} s = {:.0} KB/s", secs, got as f64 / 1024.0 / secs);
         return;
     }
+    // A support report as the app sends it, to try the operator's console:
+    //     TOKUMAI_SUPPORT="it hangs" …           a new report (payment, with the account)
+    //     TOKUMAI_SUPPORT_KEY=<secret> …         read the thread that secret names
+    if let Ok(key) = std::env::var("TOKUMAI_SUPPORT_KEY") {
+        let answer = conn.call(&tokumai_core::account::create_account(), "support.read", &json!({ "key": key })).await.expect("answer");
+        println!("support.read: {answer}");
+        return;
+    }
+    if let Ok(text) = std::env::var("TOKUMAI_SUPPORT") {
+        let key = hex::encode(rand::random::<[u8; 32]>());
+        let id = hex::encode(tokumai_core::account::sha256(&[b"tokumai/support/v1/thread", &hex::decode(&key).expect("hex")]));
+        // A small picture, so the console has one to show (a 1x1 JPEG is enough).
+        let shot = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=";
+        let body = json!({ "key": key, "category": "payment", "subject": "Where is my month?", "body": text, "diag": "app      dev-client\nos       test", "shot": shot,
+            "accountKey": account.public_key_pem, "accountSig": account.sign("support", &id) });
+        let answer = conn.call(&tokumai_core::account::create_account(), "support.send", &body).await.expect("answer");
+        println!("support.send: {answer}\nsecret: {key}");
+        return;
+    }
     let asks = [
         ("dev.credit", json!({ "toku": 100_000 })),
         ("chat", json!({ "model": model, "messages": [{ "role": "user", "content": question }], "maxTokens": 512, "imageSize": image_size })),

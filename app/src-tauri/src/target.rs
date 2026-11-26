@@ -36,6 +36,10 @@ const RELEASE_ENCLAVE: Option<&str> = Some(concat!(
     "GPscM2poKqpkHdDD3JPGEHiLHufBNRtQyLsvjrMUHQ3o.FhmyxZfn6dHvxASzcR44foa2TjMrCHmm8sQJziAQD3ds@6KZ96sPW6BBcgmghYb7c7BtCXgAEr1nmwnJzzRsszyhe"
 ));
 const RELEASE_MEASUREMENTS: &[&str] = &[
+    // tokumai-support-sandbox — support reports through the mixnet (`support.*`,
+    // `admin.ticket*`), the count of waiting ones in the pulse line
+    // (deploy/enclave/measurements/support-sandbox.json); sandbox receipts
+    "67d8f5190514f477d6c5a02fbd76dddf856aa8c82b7501d2a4cc691f6b8980b3a1552ba7009c95f620d7eed857025687",
     // tokumai-spaces-sandbox — the read_memory instruction without placeholders, and
     // asking the model neither to describe how the memory is filed nor to claim it has
     // saved something (deploy/enclave/measurements/spaces-sandbox.json); sandbox receipts
