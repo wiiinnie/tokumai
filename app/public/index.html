@@ -1635,10 +1635,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 
 <div id="routeScrim"><div class="routebox" id="routeBox"></div></div>
 <!-- The server runs an image this build does not know: update, nothing else helps. -->
-<div class="scrim" id="updScrim" data-click="__backdrop__" data-close="closeOutdated">
+<!-- An id of its own: it had the version gate's ("updScrim") until 2026-11-26, so the gate opened in its place, empty. -->
+<div class="scrim" id="outScrim" data-click="__backdrop__" data-close="closeOutdated">
   <div class="modal">
     <div class="mh"><span class="ttl">Update <b>needed</b></span><span class="x" data-click="closeOutdated">✕</span></div>
-    <div class="mb" id="updBody"></div>
+    <div class="mb" id="outBody"></div>
     <div class="mf"><button class="btn primary" data-click="closeOutdated">OK</button></div>
   </div>
 </div>
@@ -3334,12 +3335,12 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     clearAutoRetry(); routeClose(); bootStop(); endBoot(0);
     const env=$("env"), tx=$("envText"); if(env) env.className="env bad"; if(tx) tx.textContent="Update needed";
     const image = (/\(([0-9a-f]{12})[0-9a-f]*\)/.exec(String(detail||""))||[])[1] || "";
-    $("updBody").innerHTML = `<p>The tokumai server runs a version this app does not know. Most likely this app is out of date.</p>
+    $("outBody").innerHTML = `<p>The tokumai server runs a version this app does not know. Most likely this app is out of date.</p>
       <p><b>Install the latest version of tokumai to continue.</b></p>
       <p class="hint">Nothing was sent. The app only talks to a server whose software it can verify, and it did not recognise this one${image ? " (" + esc(image) + "…)" : ""}. Your chats and your account stay on this device.</p>`;
-    openScrim("updScrim");
+    openScrim("outScrim");
   }
-  function closeOutdated(){ $("updScrim").classList.remove("open"); }
+  function closeOutdated(){ $("outScrim").classList.remove("open"); }
   // Progress events from Rust — each one is a step that is REALLY starting now:
   // directory (cold cache only) · keys · client · gateway · cover · server · online | failed.
   function onMixnetPhase(p){
