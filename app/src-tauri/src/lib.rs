@@ -377,6 +377,25 @@ fn ui_plan(p: &Value) -> Value {
     p
 }
 
+/// The profile, with an account in it. A device that has none gets one here, without a
+/// word: a key made on the device, nothing asked, nothing sent. Until 2026-11-26 the
+/// first screen was "You need an account to chat" with two buttons, which App Review read
+/// as registration before a purchase (5.1.1(v)) — and which was a decision nobody needs
+/// to take before their first question. Writing the phrase down is offered after a plan
+/// is bought, and waits in the menu until it is done. Not after "Remove": the person
+/// took the account off this device and decides what comes next.
+fn with_an_account(dir: &Path) -> profile::Profile {
+    let mut p = profile::load(dir);
+    if p.mnemonic.is_none() && !p.removed {
+        p.mnemonic = Some(account::create_account().mnemonic);
+        p.phrase_verified = false;
+        if profile::save(dir, &p).is_err() {
+            p.mnemonic = None; // not kept: better none than one that is gone at the next start
+        }
+    }
+    p
+}
+
 fn account_json(p: &profile::Profile) -> Value {
     match p.mnemonic.as_deref().map(account::from_mnemonic) {
         Some(Ok(a)) => // The whole id beside its first sixteen characters: support looks an account up
@@ -390,7 +409,7 @@ fn account_json(p: &profile::Profile) -> Value {
 /// connect never makes the app claim there is no account.
 #[tauri::command]
 fn local_state(app: AppHandle) -> Result<Value, String> {
-    let p = profile::load(&data_dir(&app)?);
+    let p = with_an_account(&data_dir(&app)?);
     remember_renewal(&p);
     Ok(json!({ "account": account_json(&p), "server": target::enclave_door().ok() }))
 }
@@ -410,7 +429,7 @@ fn balance_fields(out: &mut Value, b: &Value) {
 /// Everything the interface shows: account, balance, plan, models, the plan ladder.
 #[tauri::command]
 async fn state(app: AppHandle) -> Result<Value, String> {
-    let p = profile::load(&data_dir(&app)?);
+    let p = with_an_account(&data_dir(&app)?);
     let mut out = json!({
         // Developer tools exist only in a debug build.
         "devBuild": cfg!(debug_assertions),
@@ -479,8 +498,9 @@ async fn account_new(app: AppHandle, force: Option<bool>) -> Result<Value, Strin
     let a = account::create_account();
     forget_palace(&app, &dir);
     p.mnemonic = Some(a.mnemonic.clone());
-    // A new phrase is not yet written down: the three-word check comes before any purchase.
+    // A new phrase is not yet written down: the menu offers the three-word check.
     p.phrase_verified = false;
+    p.removed = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     forget_account_caches(&app).await;
@@ -496,6 +516,7 @@ async fn account_restore(app: AppHandle, mnemonic: String) -> Result<Value, Stri
     p.mnemonic = Some(a.mnemonic.clone());
     // Typing all the words is the proof they are written down.
     p.phrase_verified = true;
+    p.removed = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     forget_account_caches(&app).await;
@@ -511,6 +532,7 @@ async fn account_delete(app: AppHandle) -> Result<Value, String> {
     forget_palace(&app, &dir);
     p.mnemonic = None;
     p.phrase_verified = false;
+    p.removed = true;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     forget_account_caches(&app).await;

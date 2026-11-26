@@ -21,6 +21,9 @@ pub struct Profile {
     pub plan_renews_ms: u64,
     /// The three-word check passed (or the phrase was typed in, which is the same proof).
     pub phrase_verified: bool,
+    /// The person took the account off this device ("Remove"): none is made in its place
+    /// until they start or restore one themselves.
+    pub removed: bool,
     /// An entry gateway the user picked; `None` = a random allowed one on each connect.
     pub entry_gateway: Option<String>,
     /// A card checkout that was opened and not yet seen paid.

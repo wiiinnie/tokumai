@@ -1186,6 +1186,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       <div class="bar"><i id="balbar"></i></div>
       <div class="meta" id="planLine" style="display:none"><span class="d" style="background:var(--mix)"></span> <span id="planText"></span></div>
       <div class="meta"><span class="d"></span> <span id="acctLine">no account</span></div>
+      <div class="meta" id="bkpLine" style="display:none;cursor:pointer;color:var(--signal)" data-click="backupNow"><span class="d" style="background:var(--signal)"></span> <span>Back up your account ›</span></div>
       <button class="refill" id="buyBtn" data-click="openBuy">+ Get credit</button>
       <button class="refill" id="acctBtn" data-click="openAccount" style="margin-top:6px">Account &amp; recovery</button>
       <button class="refill" id="setBtn" data-click="openSettings" style="margin-top:6px">Settings</button>
@@ -1643,6 +1644,19 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     <div class="mf"><button class="btn primary" data-click="closeOutdated">OK</button></div>
   </div>
 </div>
+<!-- Offered after a plan was bought, and never before: writing the phrase down is the
+     person's choice, at any time (App Review 5.1.1(v), 2026-11-26). -->
+<div class="scrim" id="bkpScrim" data-click="__backdrop__" data-close="closeBackup">
+  <div class="modal">
+    <div class="mh"><span class="ttl">Keep your <b>plan</b></span><span class="x" data-click="closeBackup">✕</span></div>
+    <div class="mb">
+      <p>Your plan is on an account that lives on this device only. There is no e-mail and no password behind it, so nobody can give it back to you.</p>
+      <p><b>Write down its 24 words</b> and you keep the plan if this phone is lost, and can use it on your other devices.</p>
+      <p class="hint">You can do this at any time: menu → Account &amp; recovery.</p>
+    </div>
+    <div class="mf"><button class="btn" data-click="closeBackup">Later</button><button class="btn primary" data-click="backupNow">Back up now</button></div>
+  </div>
+</div>
 <div class="scrim" id="connScrim" data-click="__backdrop__" data-close="closeConnSheet">
   <div class="modal">
     <div class="mh"><span class="ttl">Mixnet <b>connection</b></span><span class="x" data-click="closeConnSheet">✕</span></div>
@@ -1902,7 +1916,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // and only if they are on screen: the connecting animation is left alone.
       if(messages.length===0 && document.querySelector("#thread .starttiles") && !document.querySelector("#thread .empty.booting")){ const t=$("thread"); if(t) t.innerHTML=emptyLogoHTML(); }
       if(!models.length){
-        $("mName").textContent = account ? "no models yet" : "create an account";
+        $("mName").textContent = account ? "no models yet" : "no account";
         $("mVend").textContent = account ? "connecting to the enclave" : "Account & recovery";
         // Self-heal: a reconnect can return an empty catalogue for a moment.
         if(account && modelRetries<6){ modelRetries++; setTimeout(refreshState, 3000); }
@@ -2334,9 +2348,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       $("balbar").style.width = Math.max(2,Math.min(100, balance/10000))+'%';
       $("planLine").style.display = "none";
     }
+    // Something to lose and the phrase never seen: said here, quietly, until it is done.
+    const bk = $("bkpLine"); if(bk) bk.style.display = backupDue() ? "flex" : "none";
     $("acctLine").textContent = account
       ? `account ${account.fingerprint}` + (notesWaiting > 0 ? ` · ${notesWaiting} paid month${notesWaiting>1?"s":""} waiting to join` : "")
-      : "no account — open Account & recovery";
+      : "no account on this device";
   }
   // The footer's right side shows either a status word or the price of the last
   // turn. Both write through here, so neither clobbers the other's markup.
@@ -4818,7 +4834,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       if(r && r.ok){
         phraseVerified = true; checkMsg = "";
         acctPage = null; acctView = null; renderAccount();
-        acctStatus("Phrase confirmed. This account can take out a plan now.");
+        acctStatus("Backed up ✓ — these 24 words bring the account back on any device.");
         await refreshState();
       }else{
         // Not which one: a hint would be an oracle for anyone else holding the phone. New
@@ -4996,9 +5012,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // open before (2026-09-10).
       acctPage=null;
       { const m=$("acctScrim") ? $("acctScrim").querySelector(".modal") : null; if(m) m.classList.remove("subopen"); }
-      b.innerHTML=`<p>You need an account to chat. It is a 24-word recovery phrase — the only thing you must keep: it is the only way back to your balance, on this device or any other.</p>
+      b.innerHTML=`<p>There is no account on this device: you removed it. Start a new one, or bring one back with its 24 words. No name, no e-mail, no password either way.</p>
         <div class="btnrow">
-          <button class="btn primary" data-click="doAccountNew">Create new account</button>
+          <button class="btn primary" data-click="doAccountNew">Start a new account</button>
           <button class="btn" data-click="showRestore">Restore from phrase</button>
         </div>${acctView==="restore"?restoreForm():""}`;
       focusRestore();
@@ -5031,7 +5047,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         + `<div class="grouplbl">Where it runs</div>`
         + row("enclave","c-net","🌐","Enclave","the sealed machine that holds your balance", !attested ? `<span class="pill">not yet</span>` : sim ? `<span class="pill warn">simulated</span>` : `<span class="pill ok">verified</span>`)
         + `<div class="grouplbl">Keys &amp; devices</div>`
-        + (phraseVerified ? "" : row("check","c-danger","⚠","Confirm your recovery phrase","three words from your notes — needed before a plan", `<span class="pill warn">to do</span>`))
+        + (phraseVerified ? "" : row("phrase","c-danger","⚠","Back up your account","write down its 24 words — they keep your plan if this phone is lost", `<span class="pill warn">${backupDue() ? "to do" : "optional"}</span>`))
         + row("phrase","c-key","🔑","Recovery phrase","show &amp; copy the 24 words")
         + row("restore","c-restore","📥","Restore account","from phrase or QR")
         + row("migrate","c-migrate","📲","Use on another device","the phrase, as words or a QR code")
@@ -5076,7 +5092,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       ${checkMsg ? `<p class="hint" style="color:var(--rust)">${esc(checkMsg)}</p>` : ``}
       <div class="btnrow"><button class="btn primary" data-click="submitPhraseCheck" ${checkBusy?"disabled":""}>${checkBusy?"Checking…":"Confirm"}</button>
         <button class="btn" data-click="showPhraseAgain">Show the phrase again</button></div>
-      <p class="hint">Until this is done, the account cannot take out a plan. A phrase that was only ever looked at is one that gets screenshotted — and the screenshot lands in every cloud the photos sync to.</p>`;
+      <p class="hint">This shows the words are on paper. A phrase that was only ever looked at is one that gets screenshotted — and the screenshot lands in every cloud the photos sync to.</p>`;
 
     const pages = {
       enclave: { t:"Enclave",                 h:enclavePage() },
@@ -5523,6 +5539,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         stopPlanWait(); planSel = null; planCheckoutUrl = "";
         planMsg = "✓ Your plan is active. This month's allowance is on your account.";
         await refreshState(); renderBal(); renderWebPlans();
+        offerBackup();
       }
       else if(st === "none"){ stopPlanWait(); }
       // A Stripe checkout session lives for a day; stop asking long before that.
@@ -5574,6 +5591,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         // seconds later in case the first fetch lost a race with the enclave's tick.
         applyBeat(r);
         await refreshState(); renderBal(); renderWebPlans();
+        planBusy = false; renderPlans();
+        offerBackup();
         setTimeout(()=>{ Backend.mixnetHeartbeat().then(applyBeat).catch(()=>{}); }, 5000);
       }
     }catch(e){
@@ -5613,13 +5632,24 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const base = (siteUrl ? siteUrl.replace(/\/+$/,"") : "") || "https://tokumai.com";
     return `<a href="${escAttr(base+"/"+page)}" data-click="openLink" data-click-pass="href" data-prevent="1">${esc(label)}</a>`;
   }
-  // "Get credit", wherever it is offered: a plan is what is sold. An account and a
-  // confirmed phrase come first — a plan on an account whose phrase is lost is money lost.
+  // "Get credit", wherever it is offered: a plan is what is sold. Nothing comes before it
+  // (until 2026-11-26: three words of the phrase, which App Review read as registration
+  // before a purchase). Writing the phrase down is offered AFTER the plan is bought
+  // (`offerBackup`) and waits in the menu until it is done.
   function openBuy(){
     if(!account){ openAccount(); return; }
-    if(!phraseVerified){ openAccount(); startPhraseCheck(); acctStatus("Confirm three words of your recovery phrase before taking out a plan.", "bad"); return; }
     openPlans();
   }
+  // After a plan was bought on an account whose phrase nobody has seen: an offer, once,
+  // that can be put off. The menu and the account sheet keep saying it.
+  function offerBackup(){
+    if(phraseVerified || !account) return;
+    closePlans();
+    openScrim("bkpScrim");
+  }
+  function closeBackup(){ $("bkpScrim").classList.remove("open"); }
+  function backupNow(){ closeBackup(); openAccount(); acctPage = "phrase"; acctView = null; renderAccount(); }
+  const backupDue = () => !!account && !phraseVerified && (!!(plan && plan.active) || Number(balance) > 0 || notesWaiting > 0);
   function closeBuy(){ closePlans(); }
   function copyText(text, btn){
     if(!text) return;
@@ -6471,7 +6501,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   Object.assign(window,{
     toggleGwRandom, tapVersion, hideDev, openPlans, closePlans, loadPlans, selectPlan, planPeriod,
     subscribePlan, restorePurchases, changeWebPlan, togglePlanConsent, reopenPlanCheckout, abandonPlanCheckout, pickModel,
-    supAcctPaint, supForget, copyPhrase, newChat, openSession, deleteSession, toggleMenu, selectModelIdx, autogrow,
+    supAcctPaint, supForget, closeBackup, backupNow, copyPhrase, newChat, openSession, deleteSession, toggleMenu, selectModelIdx, autogrow,
     onKey, sendMsg, retryMsg, rememberSession,
     cancelMsg, resendMsg, showDismissed, retrieveMsg, openConnSheet, closeConnSheet, rebuildRoute,
     rebuildRouteFromSheet, copyResumeLog, routeDismiss, iterateImg, openBuy, closeBuy, openAccount,
@@ -6553,8 +6583,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // plan as a subscription, the two memories; the enclave is said in the welcome).
   const tutPay = () => isIOSNative() ? "billed through the <b>App Store</b>" : "paid by card on <b>Stripe's</b> page";
   const TUT_STEPS = [
-    { t:"Welcome to tokumai", x:"Private AI over the <b>Nym mixnet</b>: your questions are mixed through relays, so nobody on the way learns who asked. They are handled in a sealed <b>enclave</b> that even we cannot look into. No email, no password. Four steps and you're set." },
-    { t:"1 · Create your account", x:"Open the menu, then <b>Account &amp; recovery</b>, and create one. You get a <b>recovery phrase</b> of 24 words: that phrase <i>is</i> your account and your balance. Write it down. Nobody can restore it for you." },
+    { t:"Welcome to tokumai", x:"Private AI over the <b>Nym mixnet</b>: your questions are mixed through relays, so nobody on the way learns who asked. They are handled in a sealed <b>enclave</b> that even we cannot look into. No email, no password, nothing to sign up for." },
+    { t:"1 · Your account is already here", x:"The app made it on this device: a key, with no name, e-mail or password. Under <b>Account &amp; recovery</b> you find its <b>24 words</b>. Write them down when you have a plan worth keeping: they bring the account back on any device, and nobody else can." },
     { get x(){ return "Tap <b>Get credit</b> and pick a plan. It is a subscription, " + tutPay() + ": every month brings a fresh allowance of <b>TOKU</b>, and each answer takes a little of it. The menu shows what is left and when it resets."; }, t:"2 · Choose a plan" },
     { t:"3 · Memory Palace, if you want it", x:"Turn it on under <b>Settings → Memory Palace</b>, or leave it off. It keeps facts you state, encrypted, on all your devices. <b>General</b> is for everything. <b>Confidential</b> is for health, money and your employer: kept apart, and it never stores who you are. You choose per chat with the button beside the model; <b>No memory</b> reads and keeps nothing." },
     { t:"4 · Ask, or draw", x:"Pick a model at the top and ask anything, or pick an <b>image model</b> and describe a picture. Every model shows what an answer costs before you ask, and under each answer you see what it did cost." },
@@ -6564,7 +6594,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   const _tutWords = ["anchor","pilot","ridge","cobalt","meadow","spruce","lantern","harbor","violet","circuit","ember","tide"];
   const TUT_SHOTS = [
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">tokum<b>ai</b></span></div><div class="ts-b"><div class="ts-sw"><div class="ts-logo">tokum<b>ai</b></div><div class="ts-tag">Ask anything. Nobody can tie the question to you.</div><div class="ts-pill"><span class="ts-d"></span>routing through the mixnet · 5 hops</div></div></div></div>`,
-    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Account &amp; recovery</span></div><div class="ts-b"><div class="ts-mt">Your <b>account</b></div><div class="ts-phrase">${_tutWords.map((w,i)=>'<span><b>'+(i+1)+'</b>'+w+'</span>').join("")}</div><div class="ts-pbtn">Create account</div></div></div>`,
+    `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Account &amp; recovery</span></div><div class="ts-b"><div class="ts-mt">Your <b>account</b></div><div class="ts-phrase">${_tutWords.map((w,i)=>'<span><b>'+(i+1)+'</b>'+w+'</span>').join("")}</div><div class="ts-pbtn">Account &amp; recovery</div></div></div>`,
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Choose your plan</span></div><div class="ts-b"><div class="ts-mt">Choose your <b>plan</b></div><div class="ts-tiers"><div class="ts-ti">small<b>a month</b></div><div class="ts-ti ts-on">medium<b>a month</b></div><div class="ts-ti">large<b>a month</b></div></div><div class="ts-meth"><span class="ts-on">681.856 of 700.000 TOKU · resets 8 Dec</span></div></div></div>`,
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">Memory of this chat</span></div><div class="ts-b"><div class="ts-mt">Memory <b>Palace</b></div><div class="ts-drop"><div class="ts-opt ts-on">General<span class="ts-c">everyday memory</span></div><div class="ts-opt">🔒 Confidential<span class="ts-c">health · money · work</span></div><div class="ts-opt">No memory<span class="ts-c">reads nothing, keeps nothing</span></div></div></div></div>`,
     `<div class="tutshot"><div class="ts-bar"><i></i><i></i><i></i><span class="ts-t">tokum<b>ai</b></span></div><div class="ts-b"><div class="ts-bub ts-u">Explain zero-knowledge proofs simply.</div><div class="ts-bub ts-a">You prove you know a secret without revealing it — like proving you know a password without ever typing it.</div><div class="ts-comp"><span>Ask anything… or create an image</span><span class="ts-s">↑</span></div></div></div>`,
