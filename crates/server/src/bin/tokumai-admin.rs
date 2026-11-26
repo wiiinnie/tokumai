@@ -246,6 +246,8 @@ async fn route(sock: &mut tokio::net::TcpStream, req: &Req, state: &Arc<State>) 
         ("GET", "/") => send(sock, 200, "text/html; charset=utf-8", PAGE.replace("{{TOKEN}}", &state.token).as_bytes()).await,
         ("GET", "/admin.js") => send(sock, 200, "text/javascript; charset=utf-8", SCRIPT.as_bytes()).await,
         ("GET", "/api/state") => reply(sock, &state_json(state).await).await,
+        ("GET", "/api/quick") => reply(sock, &quick_json(state).await).await,
+        ("GET", "/api/enclave") => reply(sock, &enclave_json(state).await).await,
         // One support report: read (with its screenshot), answered, closed.
         ("POST", "/api/ticket") | ("POST", "/api/ticket/reply") | ("POST", "/api/ticket/close") => {
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
@@ -283,18 +285,33 @@ fn or_error(r: Result<Value, String>) -> Value {
     r.unwrap_or_else(|e| json!({ "error": e }))
 }
 
-async fn state_json(state: &Arc<State>) -> Value {
-    // The three enclave questions one after the other on the one connection; the host and
-    // AWS beside them.
-    let enclave = async {
-        json!({
+/// What the enclave says: in one round trip where the image knows `admin.all`, in four
+/// where it does not yet.
+async fn enclave_json(state: &State) -> Value {
+    match ask(state, "admin.all", json!({})).await {
+        Ok(all) => json!({ "health": all["health"], "usage": all["usage"], "plans": all["plans"], "tickets": all["tickets"] }),
+        Err(e) if e != "unknown operation" => {
+            let e = json!({ "error": e });
+            json!({ "health": e, "usage": e, "plans": e, "tickets": e })
+        }
+        Err(_) => json!({
             "health": or_error(ask(state, "admin.health", json!({})).await),
             "usage": or_error(ask(state, "admin.usage", json!({})).await),
             "plans": or_error(ask(state, "admin.plans", json!({})).await),
-            // Images before support was built answer "unknown operation": the page says so.
             "tickets": or_error(ask(state, "admin.tickets", json!({})).await),
-        })
-    };
+        }),
+    }
+}
+
+/// The host and the alarm: seconds, not a trip through the mixnet. The page shows these
+/// first and the enclave's part when it arrives.
+async fn quick_json(state: &Arc<State>) -> Value {
+    let (host, alarm) = tokio::join!(host_json(state), alarm_json());
+    json!({ "clock": tokumai_proto::now_ms(), "operator": state.account.account_id, "target": { "address": state.target.0, "pcr0": state.target.1 }, "host": host, "alarm": alarm })
+}
+
+async fn state_json(state: &Arc<State>) -> Value {
+    let enclave = enclave_json(state);
     let (enclave, host, alarm) = tokio::join!(enclave, host_json(state), alarm_json());
     json!({
         "clock": tokumai_proto::now_ms(),

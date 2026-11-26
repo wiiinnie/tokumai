@@ -24,7 +24,8 @@
     const h = d.enclave.health, u = d.enclave.usage, p = d.enclave.plans, host = d.host, al = d.alarm;
     $('hClock').textContent = new Date(d.clock).toUTCString().replace(' GMT',' UTC');
     $('hImage').textContent = (host.image || '') + '  ' + d.target.pcr0.slice(0,12) + '…';
-    if(h.error){ errs.push('enclave: ' + h.error); pill($('hEnclave'), 'enclave unreachable', 'bad'); }
+    if(h.pending) pill($('hEnclave'), 'asking the enclave…', 'warn');
+    else if(h.error){ errs.push('enclave: ' + h.error); pill($('hEnclave'), 'enclave unreachable', 'bad'); }
     else pill($('hEnclave'), 'enclave ' + (h.working > 0 ? h.working + ' working' : 'idle'), 'ok');
     // A sandbox image takes Apple's test purchases beside real ones: its numbers are test
     // numbers until the production image runs, and the page says so.
@@ -177,7 +178,15 @@
         if(r.error){ $('tSaid').textContent = r.error; return; }
         // The screenshot comes only with a read: keep the one in hand.
         r.shot = r.shot || a.shot; openTicket = r; if(path !== '/api/ticket') $('tText').value = '';
-        renderTicket(r); load();
+        // The list says so at once, not after the next round through the mixnet.
+        const tk = data && data.enclave.tickets;
+        if(tk && tk.tickets){
+          const row = tk.tickets.find(x => x.id === r.id);
+          if(row){ row.status = r.status; row.updated = r.updated; row.messages = (r.thread.msgs || []).length; }
+          tk.waiting = tk.tickets.filter(x => x.status === 'open').length;
+          renderTickets();
+        }
+        renderTicket(r);
       }catch(e){ $('tSaid').textContent = e.message || e; }
     };
     $('tSend').addEventListener('click', () => { const text = $('tText').value.trim(); if(text) act('/api/ticket/reply', { text }); });
@@ -194,7 +203,14 @@
 
   async function load(){
     try{
-      const r = await api('/api/state'); data = await r.json(); render(); renderTickets();
+      // The host and the alarm first (seconds); what the enclave says follows over the
+      // mixnet, and until then the last answer stays on the page.
+      const wait = { error: 'asking over the mixnet…', pending: true };
+      const quick = await (await api('/api/quick')).json();
+      data = Object.assign(quick, { enclave: (data && data.enclave) || { health: wait, usage: wait, plans: wait, tickets: wait } });
+      render(); renderTickets();
+      data.enclave = await (await api('/api/enclave')).json();
+      render(); renderTickets();
     }catch(e){ $('errs').innerHTML = `<div class="err">${esc(e.message || e)}</div>`; }
   }
   document.querySelectorAll('#win .chip').forEach(c => c.addEventListener('click', () => {

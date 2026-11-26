@@ -230,6 +230,9 @@ impl Enclave {
             return error("not for this account");
         }
         match op {
+            // The page's four questions in one round trip (three to five seconds each over
+            // the mixnet, one after the other, were what a refresh waited for).
+            "admin.all" => json!({ "kind": "admin.all", "health": self.admin_health(now), "usage": self.admin_usage(now), "plans": self.admin_plans(now), "tickets": self.admin_tickets() }),
             "admin.health" => self.admin_health(now),
             "admin.usage" => self.admin_usage(now),
             "admin.plans" => self.admin_plans(now),
