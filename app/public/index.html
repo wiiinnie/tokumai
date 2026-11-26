@@ -4454,6 +4454,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 
   function supShowPane(which){
     ["Form","List","Thread"].forEach(p => { const el=$("supPane"+p); if(el) el.style.display = (p.toLowerCase()===which) ? "" : "none"; });
+    // From its top: the form is long and is left scrolled to its Send button, and the
+    // short list then stood above what was shown — an empty sheet (2026-11-26).
+    const mb = document.querySelector("#supScrim .mb"); if(mb) mb.scrollTop = 0;
     const t=$("supTtl");
     if(t) t.innerHTML = which==="form" ? "Report a <b>problem</b>" : which==="list" ? "Your <b>reports</b>" : ("Report <b>"+esc(supOpenId||"")+"</b>");
   }
@@ -4480,7 +4483,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(supGateWasOpen){ supGateWasOpen = false; $("updScrim").classList.add("open"); }
   }
   function openSupportForm(){ supShowPane("form"); }
-  function openSupportList(){ supShowPane("list"); if(!/^looking/.test($("supListStatus").textContent)) $("supListStatus").textContent = ""; renderSupThreads(); }
+  function openSupportList(){ supShowPane("list"); if(!/^Looking/.test($("supListStatus").textContent)) $("supListStatus").textContent = ""; renderSupThreads(); }
   // The account goes along when ticked, and always with a payment question.
   function supAcctPaint(){
     const aid = (account && account.accountId) || "", pay = supCategory === "payment";
@@ -4557,7 +4560,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const body = $("supBody").value.trim();
     if(!body){ $("supStatus").textContent = "write what happened first"; return; }
     const btn = $("supSendBtn");
-    btn.disabled = true; $("supStatus").textContent = "sending through the mix…";
+    btn.disabled = true; $("supStatus").textContent = "Sending over mixnet…";
     try{
       const diag = $("supDiag").checked ? ($("supDiagText").textContent || null) : null;
       const pay = supCategory === "payment", aid = (account && account.accountId) || "";
@@ -4633,7 +4636,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   async function supSendReply(){
     const text = $("supReply").value.trim();
     if(!text || !supOpenId) return;
-    $("supThreadStatus").textContent = "sending…";
+    $("supThreadStatus").textContent = "Sending over mixnet…";
     try{
       const r = await Backend.supportFetch(supOpenId, text);
       supThreadsCache = (r && r.threads) || supThreadsCache;
@@ -4649,11 +4652,11 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     try{ const l = await Backend.supportList(); supThreadsCache = (l && l.threads) || []; }catch(_){}
     renderSupThreads(); paintSupDot();
     if(!supThreadsCache.some(t=>!t.gone)) return;
-    if(said && !said.innerHTML) said.textContent = "looking for answers over the mixnet…";
+    if(said && !said.innerHTML) said.textContent = "Looking for answers over mixnet…";
     try{
       const r = await Backend.supportFetch(null, null);
       supThreadsCache = (r && r.threads) || [];
-      if(said && /^looking/.test(said.textContent)) said.textContent = "";
+      if(said && /^Looking/.test(said.textContent)) said.textContent = "";
     }catch(e){ if(said) said.textContent = "could not look for answers: " + ((e&&e.message)||e); }
     renderSupThreads(); if($("supPaneThread").style.display !== "none") renderSupThread();
     paintSupDot();
