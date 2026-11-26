@@ -10392,7 +10392,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-app"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "aes-gcm 0.10.3",
  "base64 0.22.1",
@@ -10428,7 +10428,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-attest"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "aws-nitro-enclaves-nsm-api",
  "base64 0.22.1",
@@ -10445,7 +10445,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-client"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "log",
  "nym-sdk",
@@ -10461,7 +10461,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-core"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "aes-gcm 0.10.3",
  "base64 0.22.1",
@@ -10480,7 +10480,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-egress"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "reqwest 0.12.28",
  "tokio",
@@ -10489,7 +10489,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-enclave"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -10520,7 +10520,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-proto"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -10537,7 +10537,7 @@ dependencies = [
 
 [[package]]
 name = "tokumai-server"
-version = "0.1.0"
+version = "0.9.1"
 dependencies = [
  "aes-gcm 0.10.3",
  "base64 0.22.1",

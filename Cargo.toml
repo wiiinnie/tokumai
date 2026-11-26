@@ -4,7 +4,7 @@ members = ["crates/core", "crates/attest", "crates/proto", "crates/enclave", "cr
 
 [workspace.package]
 edition = "2021"
-version = "0.1.0"
+version = "0.9.1"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
