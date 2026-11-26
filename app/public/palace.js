@@ -62,14 +62,19 @@ export function filesFor(palace, spaceId) {
 }
 
 /**
- * May a chat that is running change from one Space to the other? No: what was said so far
- * stays in the chat, and would tie the two together at the model provider — a new chat is
- * the way ("new"). To or from no memory nothing is tied ("ok").
+ * May a chat that is running change its memory to `to`? Never to the OTHER Space than the
+ * one it has been in (`was`: the Space its first question was asked in): what was said so
+ * far stays in the chat, and would tie the two together at the model provider — a new
+ * chat is the way ("new"). That holds whatever stands between, "No memory" included: a
+ * chat that left General for no memory cannot enter Confidential (until 2026-11-26 it
+ * could, in two taps). To or from no memory, and back into its own Space, nothing is
+ * tied ("ok").
  * @returns {"same"|"ok"|"new"}
  */
-export function switchVerdict(from, to) {
+export function switchVerdict(from, to, was = "") {
   if (from === to) return "same";
-  return from && to ? "new" : "ok";
+  const home = was || from;
+  return to && home && to !== home ? "new" : "ok";
 }
 
 // ---- what is never kept ---------------------------------------------------------------
@@ -94,11 +99,53 @@ function ibanValid(raw) {
   for (const ch of n) rem = (rem * 10 + +ch) % 97;
   return rem === 1;
 }
-const CARD = /(?<!\d)(?:\d[ \-]?){12,18}\d(?!\d)/g;
-const IBAN = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b/g;
-const KEY = /\b(?:sk-[A-Za-z0-9_\-]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9\-]{10,}|AIza[0-9A-Za-z_\-]{30,})/;
+const KEY = /(?:sk-[A-Za-z0-9_\-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9\-]{10,}|AIza[0-9A-Za-z_\-]{30,})/;
 const EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/;
-const PHONE = /(?<![\w+.\/])(?:(?:\+|00)[1-9]\d{0,2}[\s\-/.]?(?:\(0\)\s?)?\d(?:[\s\-/]?\d){6,13}|0\d{2,4}(?:[\s\-/]?\d){5,11})(?![\w.])/;
+// International (+49 170 …, +1 (555) 123-4567), national with a leading 0, and the North
+// American shape (555-123-4567, (555) 123 4567).
+const PHONE = /(?<![\w+.\/])(?:(?:\+|00)[1-9]\d{0,2}[\s\-/.]?(?:\(\d{1,4}\)[\s\-/.]?)?\d(?:[\s\-/.]?\d){6,13}|0\d{2,4}(?:[\s\-/.]?\d){5,11}(?!\s*(?:euro|eur|€|\$|usd|dollar))|\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4})(?![\w.])/i;
+
+/** As compared: full-width digits and odd spaces made plain. */
+const plain = (text) => String(text || "").normalize("NFKC").replace(/[\u00a0\u2000-\u200b\u202f]/g, " ");
+
+/**
+ * A card number anywhere in the text: 13 to 19 digits with a valid check digit, read from
+ * the start of any group of digits — so an expiry date or a security code written after
+ * the number does not hide it, nor does a number before it.
+ */
+function hasCard(text) {
+  const t = plain(text);
+  for (const run of t.matchAll(/\d(?:[ .\-]{0,2}\d)+/g)) {
+    const groups = run[0].split(/[ .\-]+/);
+    for (let g = 0; g < groups.length; g++) {
+      const digits = groups.slice(g).join("");
+      for (let n = 13; n <= Math.min(19, digits.length); n++) {
+        // A whole number of groups, never the middle of one. The usual lengths (15, 16)
+        // anywhere; the rare ones only as the whole of what is written, or every long
+        // number would be a card one time in ten for each of them.
+        let k = 0, at = g;
+        while (at < groups.length && k < n) k += groups[at++].length;
+        const usual = n === 15 || n === 16, whole = g === 0 && at === groups.length;
+        if (k === n && (usual || whole) && luhn(digits.slice(0, n))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const IBAN_LENGTH = Object.fromEntries("AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BR29 BY28 CH21 CR22 CY28 CZ24 DE22 DK18 DO28 EE20 EG29 ES24 FI18 FO18 FR27 GB22 GE22 GI23 GL18 GR27 GT28 HR21 HU28 IE22 IL23 IQ23 IS26 IT27 JO30 KW30 KZ20 LB28 LC32 LI21 LT20 LU20 LV21 MC27 MD24 ME22 MK19 MR27 MT31 MU30 NL18 NO15 PK24 PL28 PS29 PT25 QA29 RO24 RS22 SA24 SC31 SE24 SI19 SK24 SM27 ST25 SV28 TL23 TN24 TR26 UA29 VA22 VG24 XK20".split(" ").map((x) => [x.slice(0, 2), Number(x.slice(2))]));
+/** An IBAN anywhere in the text, whatever follows it (a BIC, a bank's name), in any case. */
+function hasIban(text) {
+  const t = plain(text).toUpperCase().replace(/-/g, " ");
+  for (const m of t.matchAll(/(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/g)) {
+    const flat = m[0].replace(/ /g, "");
+    // At the country's own length (what follows is something else); a country not on the
+    // list, as written.
+    const n = IBAN_LENGTH[flat.slice(0, 2)];
+    if (n ? flat.length >= n && ibanValid(flat.slice(0, n)) : ibanValid(flat.slice(0, 34))) return true;
+  }
+  return false;
+}
 
 /** Twelve or more words of the recovery-phrase list in a row. */
 function hasPhrase(text) {
@@ -114,15 +161,12 @@ function hasPhrase(text) {
 /** A card number (check digit), an IBAN (check digits), a recovery phrase, an API key of a known make. */
 export function hasSecret(text) {
   const t = String(text || "");
-  if (hasPhrase(t) || KEY.test(t)) return true;
-  for (const m of t.matchAll(CARD)) if (luhn(m[0].replace(/\D/g, ""))) return true;
-  for (const m of t.matchAll(IBAN)) if (ibanValid(m[0])) return true;
-  return false;
+  return hasPhrase(t) || KEY.test(t) || hasCard(t) || hasIban(t);
 }
 
 /** An email address or a phone number. */
 export function hasContact(text) {
-  const t = String(text || "");
+  const t = plain(text);
   return EMAIL.test(t) || PHONE.test(t);
 }
 
@@ -176,24 +220,39 @@ export function pendingTurns(session) {
 }
 
 /**
- * The turns of a chat to look at now: all that are pending — or, of a very long chat,
- * as many as fit one request (at least one exchange), the rest the next time. `upto` is
- * where the chat has been looked at after this (an index into its messages).
+ * The turns of a chat to look at now, for ONE provider: the first run of pending
+ * exchanges that the same provider answered — a question belongs to whoever answered it.
+ * A chat whose model changed on the way is looked at in parts, each by the provider that
+ * saw it; an exchange nobody known answered is passed over (`turns` empty, `upto` behind
+ * it). Of a very long run, as much as fits one request, the rest the next time. `upto`
+ * is where the chat has been looked at after this (an index into its messages).
+ * @param {(m:object)=>string} vendorOf  the provider of an answer ("" when unknown)
  */
-export function batchOf(session, maxChars = BATCH_CHARS) {
+export function batchOf(session, maxChars = BATCH_CHARS, vendorOf = () => "any") {
   const msgs = (session && session.messages) || [];
   const all = pendingTurns(session);
-  const turns = [];
-  let size = 0;
+  // Exchanges: the questions up to an answer, and that answer.
+  const runs = [];
+  let open = [];
   for (const m of all) {
-    const n = (m.text || "").length;
-    if (turns.length >= 2 && size + n > maxChars) break;
-    turns.push(m); size += n;
+    open.push(m);
+    if (m.role === "ai") { runs.push({ turns: open, vendor: vendorOf(m) || "" }); open = []; }
   }
-  // Never end on a question whose answer is left for the next time.
-  while (turns.length < all.length && turns.length > 2 && turns[turns.length - 1].role === "you") turns.pop();
-  const upto = turns.length === all.length ? msgs.length : msgs.indexOf(turns[turns.length - 1]) + 1;
-  return { turns, upto, size };
+  const after = (m) => msgs.indexOf(m) + 1;
+  if (!runs.length) return { turns: [], upto: Math.max(0, Number(session && session.palaceAt) || 0), size: 0, vendor: "" };
+  const vendor = runs[0].vendor;
+  if (!vendor) { const t = runs[0].turns; return { turns: [], upto: after(t[t.length - 1]), size: 0, vendor: "" }; }
+  const turns = [];
+  let size = 0, last = null;
+  for (const r of runs) {
+    if (r.vendor !== vendor) break;
+    const n = r.turns.reduce((k, m) => k + (m.text || "").length, 0);
+    if (turns.length && size + n > maxChars) break;
+    turns.push(...r.turns); size += n; last = r.turns[r.turns.length - 1];
+  }
+  // Everything pending went in (a last question without an answer waits for its answer).
+  const whole = turns.length === all.length - open.length && !open.length;
+  return { turns, upto: whole ? msgs.length : after(last), size, vendor };
 }
 
 /** Worth a request: at least two new turns, at least one of them yours. */
@@ -326,7 +385,11 @@ export function parseExtraction(text, palace) {
       if (!newTitle && !given) newTitle = lastNew;
       if (newTitle) lastNew = newTitle;
     }
-    const why = text && (o.op === "add" || o.op === "update") ? notKept(text, palace && palace.id) : "";
+    // A fact's words — and a topic's title and description, which go out with every
+    // later question — are held to what is never kept.
+    const named = [newTitle, o.newFileDescriptionEnglish, o.newFileDescription, o.titleEnglish, o.title, o.descriptionEnglish, o.description].filter((x) => typeof x === "string" && x).join(" \n ");
+    const sid = palace && palace.id;
+    const why = (text && (o.op === "add" || o.op === "update") ? notKept(text, sid) : "") || (named && (o.op === "add" || o.op === "rename") ? notKept(named, sid) : "");
     if (why) { skipped.add(why); continue; }
     if (o.op === "add" && text && isKnown(text)) continue;
     if (o.op === "add" && text) known.push(words(text));

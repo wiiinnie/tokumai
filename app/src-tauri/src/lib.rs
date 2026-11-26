@@ -249,6 +249,7 @@ async fn call_as_how(app: &AppHandle, account: &Account, op: &str, body: Value, 
             if enclave_silent(&e) {
                 let _ = app.emit("mixnet-phase", json!({ "step": "failed", "detail": e, "srv": true }));
             }
+            tell_if_unknown_image(app, &e);
             return Err(e);
         }
     };
@@ -277,6 +278,18 @@ fn enclave_silent(e: &str) -> bool {
     e.contains("not answering") || e.contains("no answer from the enclave")
 }
 
+/// The enclave proved itself, and it runs an image this build does not list
+/// (`tokumai_attest`: "an image this app does not know"). Trying again cannot help: the
+/// app is older than the image — or, far less likely, something else stands at the
+/// address — and either way nothing is sent. The interface says so instead of
+/// reconnecting for ever (2026-11-26: an old build in front of a new image retried and
+/// retried, with no word about an update).
+fn tell_if_unknown_image(app: &AppHandle, e: &str) {
+    if e.contains("an image this app does not know") {
+        let _ = app.emit("mixnet-phase", json!({ "step": "outdated", "detail": e }));
+    }
+}
+
 /// Connect and attest, with or without an account: the proof needs none, and the interface
 /// wants the route up (and the enclave known) before anything is asked.
 async fn ensure_ready(app: &AppHandle) -> Result<(), String> {
@@ -290,6 +303,7 @@ async fn ensure_ready(app: &AppHandle) -> Result<(), String> {
         if enclave_silent(e) {
             let _ = app.emit("mixnet-phase", json!({ "step": "failed", "detail": e, "srv": true }));
         }
+        tell_if_unknown_image(app, e);
     }
     ready
 }
@@ -442,6 +456,16 @@ async fn state(app: AppHandle) -> Result<Value, String> {
 
 // ---- the account ----------------------------------------------------------------------
 
+/// The palace's copy on this device goes with the phrase (a new phrase, a new palace; the
+/// same phrase brings it back from the enclave). Thrown away BEFORE the phrase changes
+/// and under the lock a palace visit checks: a visit in flight then writes nothing more,
+/// instead of carrying one account's memory into the next account's file (audit R4).
+fn forget_palace(app: &AppHandle, dir: &std::path::Path) {
+    let st = app.state::<AppState>();
+    let _one = st.palace_local.lock();
+    palace::forget(dir);
+}
+
 #[tauri::command]
 async fn account_new(app: AppHandle, force: Option<bool>) -> Result<Value, String> {
     let dir = data_dir(&app)?;
@@ -450,14 +474,13 @@ async fn account_new(app: AppHandle, force: Option<bool>) -> Result<Value, Strin
         return Err("there is already an account on this device".into());
     }
     let a = account::create_account();
+    forget_palace(&app, &dir);
     p.mnemonic = Some(a.mnemonic.clone());
     // A new phrase is not yet written down: the three-word check comes before any purchase.
     p.phrase_verified = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     forget_account_caches(&app).await;
-    // A new phrase, a new palace: the old one's cache would not open under it anyway.
-    palace::forget(&dir);
     Ok(json!({ "mnemonic": a.mnemonic, "fingerprint": fingerprint(&a.account_id) }))
 }
 
@@ -466,6 +489,7 @@ async fn account_restore(app: AppHandle, mnemonic: String) -> Result<Value, Stri
     let a = account::from_mnemonic(mnemonic.trim())?;
     let dir = data_dir(&app)?;
     let mut p = profile::load(&dir);
+    forget_palace(&app, &dir);
     p.mnemonic = Some(a.mnemonic.clone());
     // Typing all the words is the proof they are written down.
     p.phrase_verified = true;
@@ -481,14 +505,12 @@ async fn account_restore(app: AppHandle, mnemonic: String) -> Result<Value, Stri
 async fn account_delete(app: AppHandle) -> Result<Value, String> {
     let dir = data_dir(&app)?;
     let mut p = profile::load(&dir);
+    forget_palace(&app, &dir);
     p.mnemonic = None;
     p.phrase_verified = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     forget_account_caches(&app).await;
-    // The palace's copy here goes with the phrase; the phrase brings it back from the
-    // other devices' uploads.
-    palace::forget(&dir);
     Ok(json!({ "ok": true }))
 }
 
@@ -1450,15 +1472,14 @@ fn with_store<T>(app: &AppHandle, f: impl FnOnce(&mut palace::Store) -> T) -> Re
     let _one = st.palace_local.lock().map_err(|_| "the palace is in an unknown state")?;
     let (mut s, wipes) = palace::load(&dir, &root);
     if !wipes.is_empty() {
+        // Owed whatever the palace is set to now: these namespaces were written to once.
         let mut cfg = palace::config(&dir);
-        if !cfg.local_only {
-            for w in wipes {
-                if !cfg.wipes.contains(&w) {
-                    cfg.wipes.push(w);
-                }
+        for w in wipes {
+            if !cfg.wipes.contains(&w) {
+                cfg.wipes.push(w);
             }
-            palace::set_config(&dir, &cfg)?;
         }
+        palace::set_config(&dir, &cfg)?;
         log::info!("[palace] moved over from an earlier layout");
     }
     let out = f(&mut s);
@@ -1466,9 +1487,22 @@ fn with_store<T>(app: &AppHandle, f: impl FnOnce(&mut palace::Store) -> T) -> Re
     Ok(out)
 }
 
-/// One Space's copy, changed.
-fn in_space<T>(app: &AppHandle, space: &str, f: impl FnOnce(&mut palace::Local) -> T) -> Result<T, PalaceFail> {
-    with_store(app, |s| s.local(space).map(f)).map_err(|e| (e, false))?.ok_or(("there is no such Space".to_string(), false))
+/// One Space's copy, changed — by a visit that began at generation `gen`. Once the palace
+/// has been thrown away since (a wipe, another account), nothing is read or written: the
+/// visit holds the keys of what was, and the file is another's now.
+fn in_space<T>(app: &AppHandle, gen: u64, space: &str, f: impl FnOnce(&mut palace::Local) -> T) -> Result<T, PalaceFail> {
+    let gone = || ("the palace was deleted meanwhile".to_string(), false);
+    let root = palace_root(app).map_err(|e| (e, false))?;
+    let dir = data_dir(app).map_err(|e| (e, false))?;
+    let st = app.state::<AppState>();
+    let _one = st.palace_local.lock().map_err(|_| ("the palace is in an unknown state".to_string(), false))?;
+    if palace::generation() != gen {
+        return Err(gone());
+    }
+    let (mut s, _) = palace::load(&dir, &root);
+    let out = s.local(space).map(f).ok_or(("there is no such Space".to_string(), false))?;
+    palace::save(&dir, &root, &s).map_err(|e| (e, false))?;
+    Ok(out)
 }
 
 fn palace_status_json(app: &AppHandle) -> Value {
@@ -1543,6 +1577,7 @@ async fn palace_request(conn: &mut Connection, op: &str, body: &Value) -> Result
 async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, PalaceFail> {
     use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
     use tokumai_core::palace::MANIFEST_ID;
+    let gen = palace::generation();
     let keys = palace_root(app).map_err(|e| (e, false))?.space(space);
     let mut conn = palace_connection(app).map_err(|e| (e, true))?;
     let conn = &mut conn;
@@ -1553,19 +1588,22 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
     let mut changes = 0usize;
     // 2. The index first (it names the files), then every file that changed.
     for round in 0..2 {
-        let (want, ids): (Vec<String>, std::collections::BTreeMap<String, String>) = in_space(app, space, |l| {
+        let (want, ids): (Vec<String>, std::collections::BTreeMap<String, String>) = in_space(app, gen, space, |l| {
             let ids: std::collections::BTreeMap<String, String> = palace::known_ids(l).into_iter().map(|id| (keys.blob_id(&id), id)).collect();
             let want = ids
                 .iter()
                 .filter(|(_, id)| if round == 0 { id.as_str() == MANIFEST_ID } else { id.as_str() != MANIFEST_ID })
-                .filter(|(blob, id)| remote.get(*blob).copied().unwrap_or(0) > l.remote.get(*id).copied().unwrap_or(0))
+                // Whatever differs, not only what is newer: after a wipe elsewhere the
+                // enclave's copy starts again from 1, below what this device remembers.
+                .filter(|(blob, id)| remote.get(*blob).is_some_and(|v| *v != l.remote.get(*id).copied().unwrap_or(0)))
                 .map(|(blob, _)| blob.clone())
                 .collect();
-            // Blobs the enclave no longer has (wiped elsewhere): start from nothing there.
-            for (blob, id) in &ids {
-                if !remote.contains_key(blob) {
-                    l.remote.remove(id);
-                }
+            // Blobs the enclave no longer has (wiped elsewhere): start from nothing there,
+            // and what this device holds of them goes up again (at the next session).
+            let lost: Vec<String> = ids.iter().filter(|(blob, id)| !remote.contains_key(*blob) && l.remote.contains_key(*id)).map(|(_, id)| id.clone()).collect();
+            for id in lost {
+                l.remote.remove(&id);
+                l.touch(&id);
             }
             (want, ids)
         })?;
@@ -1573,7 +1611,7 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
             let (op, body) = palace::body(&keys, "get", "", chunk, 0, b"");
             let got = palace_request(conn, &op, &body).await?;
             let blobs = got["blobs"].as_array().cloned().unwrap_or_default();
-            changes += in_space(app, space, |l| {
+            changes += in_space(app, gen, space, |l| {
                 let mut n = 0;
                 for b in &blobs {
                     let (Some(blob), Some(v), Some(ct)) = (b["blobId"].as_str(), b["version"].as_u64(), b["ct"].as_str()) else { continue };
@@ -1590,7 +1628,7 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
     }
     // 3. The queue: files first, the index last, so the index never names a file the
     // enclave does not have yet. A stale version is fetched, merged, and written again.
-    let queue: Vec<String> = in_space(app, space, |l| {
+    let queue: Vec<String> = in_space(app, gen, space, |l| {
         let waiting = |id: &str| l.dirty.get(id).is_some_and(|rev| *rev <= l.upload_rev);
         let mut q: Vec<String> = l.dirty.keys().filter(|id| id.as_str() != MANIFEST_ID && waiting(id)).cloned().collect();
         if waiting(MANIFEST_ID) {
@@ -1598,20 +1636,31 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
         }
         q
     })?;
+    // A blob the enclave refuses (too large, the namespace full) is left waiting and said
+    // at the end; everything after it still goes up (audit R6: it used to end the visit,
+    // every time, for good).
+    let mut refused: Option<String> = None;
     for id in queue {
         let blob = keys.blob_id(&id);
         for _try in 0..3 {
-            let (rev, expected, ct) = in_space(app, space, |l| {
+            let (rev, expected, ct) = in_space(app, gen, space, |l| {
                 let expected = l.remote.get(&id).copied().unwrap_or(0);
                 (l.dirty.get(&id).copied(), expected, keys.seal(&blob, expected + 1, &palace::plaintext(l, &id)))
             })?;
             let Some(rev) = rev else { break };
             let (op, body) = palace::body(&keys, "put", &blob, &[], expected, &ct);
-            let a = palace_request(conn, &op, &body).await?;
+            let a = match palace_request(conn, &op, &body).await {
+                Ok(a) => a,
+                Err((e, false)) => {
+                    refused = Some(e);
+                    break;
+                }
+                Err(route) => return Err(route),
+            };
             if a["kind"] == "palace.conflict" {
                 let (op, body) = palace::body(&keys, "get", "", std::slice::from_ref(&blob), 0, b"");
                 let got = palace_request(conn, &op, &body).await?;
-                in_space(app, space, |l| {
+                in_space(app, gen, space, |l| {
                     if let Some(b) = got["blobs"].as_array().and_then(|a| a.first()) {
                         if let (Some(v), Some(ct)) = (b["version"].as_u64(), b["ct"].as_str()) {
                             if let Ok(plain) = B64.decode(ct).map_err(|e| e.to_string()).and_then(|c| keys.open(&blob, v, &c)) {
@@ -1624,7 +1673,7 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
                 continue;
             }
             let v = a["version"].as_u64().unwrap_or(expected + 1);
-            in_space(app, space, |l| {
+            in_space(app, gen, space, |l| {
                 l.remote.insert(id.clone(), v);
                 if l.dirty.get(&id) == Some(&rev) {
                     l.dirty.remove(&id);
@@ -1633,10 +1682,10 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
             break;
         }
     }
-    let gone: Vec<String> = in_space(app, space, |l| l.gone.iter().cloned().collect())?;
+    let gone: Vec<String> = in_space(app, gen, space, |l| l.gone.iter().filter(|id| l.gone_at.get(*id).is_none_or(|rev| *rev <= l.upload_rev)).cloned().collect())?;
     for id in gone {
         let blob = keys.blob_id(&id);
-        let mut expected = in_space(app, space, |l| l.remote.get(&id).copied().unwrap_or(0))?;
+        let mut expected = in_space(app, gen, space, |l| l.remote.get(&id).copied().unwrap_or(0))?;
         for _try in 0..3 {
             let (op, body) = palace::body(&keys, "delete", &blob, &[], expected, b"");
             let a = palace_request(conn, &op, &body).await?;
@@ -1644,12 +1693,16 @@ async fn palace_space_visit(app: &AppHandle, space: &str) -> Result<usize, Palac
                 expected = a["version"].as_u64().unwrap_or(0);
                 continue;
             }
-            in_space(app, space, |l| {
+            in_space(app, gen, space, |l| {
                 l.gone.remove(&id);
+                l.gone_at.remove(&id);
                 l.remote.remove(&id);
             })?;
             break;
         }
+    }
+    if let Some(e) = refused {
+        return Err((e, false));
     }
     Ok(changes)
 }
@@ -1661,14 +1714,16 @@ async fn palace_visit(app: &AppHandle, space: &str) -> Result<usize, String> {
     let _one = st.palace_net.lock().await;
     st.palace_syncing.store(true, std::sync::atomic::Ordering::Relaxed);
     palace_emit(app, json!({ "phase": "start" }));
+    let gen = palace::generation();
     let result = palace_space_visit(app, space).await;
     let now = palace::now_ms();
-    let _ = in_space(app, space, |l| match &result {
+    palace::touched(&palace::wipe_space(space), now);
+    let _ = in_space(app, gen, space, |l| match &result {
         Ok(_) => palace::succeeded(l, now),
         Err((e, route)) => palace::failed(l, e, *route, now),
     });
     if let Ok(n) = &result {
-        if *n > 0 {
+        if *n > 0 && palace::generation() == gen {
             let _ = with_store(app, |s| palace::log_add(s, space, json!({ "remote": n }), now));
         }
     }
@@ -1696,14 +1751,23 @@ async fn palace_loop(app: AppHandle) {
         first = false;
         let Ok(dir) = data_dir(&app) else { continue };
         let cfg = palace::config(&dir);
-        if cfg.enabled != Some(true) || cfg.local_only || palace_root(&app).is_err() || after_a_note() {
+        if palace_root(&app).is_err() || after_a_note() {
             continue;
         }
-        if !cfg.wipes.is_empty() {
+        // What is owed to be deleted at the enclave is deleted whatever the palace is set
+        // to now — off, or "this device only" (audit R3) — one namespace at a time, and
+        // never close to another (R2).
+        if let Some(target) = cfg.wipes.first() {
+            if palace::too_soon(target, palace::now_ms()).is_some() {
+                continue;
+            }
             if let Err(e) = palace_wipe_next(&app).await {
                 log::warn!("[palace] the enclave's copy is not deleted yet: {e}");
                 tokio::time::sleep(std::time::Duration::from_secs(25)).await;
             }
+            continue;
+        }
+        if cfg.enabled != Some(true) || cfg.local_only {
             continue;
         }
         let now = palace::now_ms();
@@ -1713,6 +1777,16 @@ async fn palace_loop(app: AppHandle) {
             palace_emit(&app, json!({}));
         }
         if let Some(space) = with_store(&app, |s| s.due(now)).ok().flatten() {
+            // Due — but not close to the other namespace, whatever made both due at once
+            // (the phone asleep, no route for a while): put off by minutes (audit R1).
+            if let Some(until) = palace::too_soon(&palace::wipe_space(&space), now) {
+                let _ = with_store(&app, |s| {
+                    if let Some(l) = s.local(&space) {
+                        l.due_ms = until;
+                    }
+                });
+                continue;
+            }
             let _ = palace_visit(&app, &space).await;
         }
     }
@@ -1751,7 +1825,7 @@ fn palace_apply(app: AppHandle, space: String, ops: Vec<palace::Op>, log: Option
         let done = s.local(&space).map(|l| palace::apply(l, &ops, now));
         if let (Some(done), Some(meta)) = (&done, &log) {
             let kept: Vec<&Value> = done.iter().filter(|c| matches!(c["op"].as_str(), Some("add" | "update" | "delete"))).collect();
-            let skipped = meta["skipped"].as_array().cloned().unwrap_or_default();
+            let skipped: Vec<Value> = meta["skipped"].as_array().map(|a| a.iter().filter(|r| r.as_str().is_some_and(|r| r.len() <= 20)).take(4).cloned().collect()).unwrap_or_default();
             if !kept.is_empty() || !skipped.is_empty() {
                 palace::log_add(s, &space, json!({ "applied": kept, "skipped": skipped }), now);
             }
@@ -1824,16 +1898,17 @@ async fn palace_wipe(app: AppHandle) -> Result<Value, String> {
     // This device's copy goes at once; the enclave's namespaces are marked to go, and the
     // loop sends the requests until each is answered — over the mixnet, possibly waiting
     // out the gap after a payment note, so not something to hold the screen for.
+    // Every Space that was ever at the enclave, whatever the palace is set to now: one
+    // that synced last month and is "this device only" today still has its copy there.
+    let synced: Vec<String> = with_store(&app, |s| s.spaces.iter().filter(|(_, l)| l.last_sync_ms > 0 || !l.remote.is_empty()).map(|(id, _)| palace::wipe_space(id)).collect()).unwrap_or_default();
     let mut cfg = palace::config(&dir);
-    if cfg.enabled == Some(true) && !cfg.local_only {
-        for w in tokumai_core::palace::SPACES.iter().map(|(id, _)| palace::wipe_space(id)) {
-            if !cfg.wipes.contains(&w) {
-                cfg.wipes.push(w);
-            }
+    for w in synced {
+        if !cfg.wipes.contains(&w) {
+            cfg.wipes.push(w);
         }
-        cfg.wipe_pending = true;
-        palace::set_config(&dir, &cfg)?;
     }
+    cfg.wipe_pending = !cfg.wipes.is_empty();
+    palace::set_config(&dir, &cfg)?;
     {
         let st = app.state::<AppState>();
         let _one = st.palace_local.lock().map_err(|_| "the palace is in an unknown state")?;
@@ -1866,6 +1941,7 @@ async fn palace_wipe_next(app: &AppHandle) -> Result<(), String> {
     let mut conn = palace_connection(app)?;
     let (op, body) = palace::body(keys, "wipe", "", &[], 0, b"");
     palace_request(&mut conn, &op, &body).await.map_err(|(e, _)| e)?;
+    palace::touched(&target, palace::now_ms());
     let mut cfg = palace::config(&dir);
     cfg.wipes.retain(|w| w != &target);
     if cfg.wipes.is_empty() {
@@ -1886,7 +1962,15 @@ fn palace_export(app: AppHandle) -> Result<Value, String> {
 /// An export brought back: merged into what is here, Space by Space, and queued.
 #[tauri::command]
 fn palace_import(app: AppHandle, data: Value) -> Result<Value, String> {
-    let (n, view) = with_store(&app, |s| (palace::import(s, &data), s.view()))?;
+    // All or nothing: a file that fails half way leaves the palace as it was.
+    let (n, view) = with_store(&app, |s| {
+        let mut copy = s.clone();
+        let n = palace::import(&mut copy, &data);
+        if n.is_ok() {
+            *s = copy;
+        }
+        (n, s.view())
+    })?;
     let n = n?;
     palace_emit(&app, json!({}));
     Ok(json!({ "imported": n, "palace": view }))

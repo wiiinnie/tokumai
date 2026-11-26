@@ -1619,6 +1619,14 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 </div>
 
 <div id="routeScrim"><div class="routebox" id="routeBox"></div></div>
+<!-- The server runs an image this build does not know: update, nothing else helps. -->
+<div class="scrim" id="updScrim" data-click="__backdrop__" data-close="closeOutdated">
+  <div class="modal">
+    <div class="mh"><span class="ttl">Update <b>needed</b></span><span class="x" data-click="closeOutdated">✕</span></div>
+    <div class="mb" id="updBody"></div>
+    <div class="mf"><button class="btn primary" data-click="closeOutdated">OK</button></div>
+  </div>
+</div>
 <div class="scrim" id="connScrim" data-click="__backdrop__" data-close="closeConnSheet">
   <div class="modal">
     <div class="mh"><span class="ttl">Mixnet <b>connection</b></span><span class="x" data-click="closeConnSheet">✕</span></div>
@@ -3123,6 +3131,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(busy){ setStatus("wait for the current answer to finish before switching chats"); return; }
     const s = await Vault.load(id); if(!s) return;
     if(palPlainSession(s)) Vault.save(s).catch(()=>{});
+    // A chat held before the palace was on (or before it was looked at at all) is not
+    // gone through from its first line because one more answer arrives: from here on.
+    if(s.palaceAt == null) s.palaceAt = (s.messages||[]).length;
     const left = current && current.id!==id;
     clearImage();   // an un-sent attachment belongs to the chat you're leaving — drop it
     editTarget=null;
@@ -3236,6 +3247,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function clearAutoRetry(){ if(autoRetryTimer){ clearInterval(autoRetryTimer); autoRetryTimer=null; } }
   function scheduleAutoRetry(){
     clearAutoRetry();
+    if(appOutdated) return;
     const d = RETRY_STEPS[Math.min(autoRetryN, RETRY_STEPS.length-1)]; autoRetryN++;
     autoRetryAt = Date.now() + d*1000;
     const tick = ()=>{
@@ -3280,10 +3292,30 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const foot=$("routeFoot"); if(foot) foot.textContent = waiting ? "Your question is waiting — nothing was sent yet, nothing is billed until it is." : "";
     if(waiting && mixState!=="ok") setStatus(mixState==="offline" ? "offline — your question is kept" : "waiting for the route…");
   }
+  // The enclave proved itself and runs an image this build does not list: the app is
+  // older than the server (or, far less likely, something else answers at its address).
+  // Either way the app has sent nothing and will not; trying again changes nothing. So it
+  // says what to do, once, and stops reconnecting. It cannot know by itself whether a
+  // newer version exists — hence "most likely".
+  let appOutdated = false;
+  function showOutdated(detail){
+    if(appOutdated) return;
+    appOutdated = true;
+    clearAutoRetry(); routeClose(); bootStop(); endBoot(0);
+    const env=$("env"), tx=$("envText"); if(env) env.className="env bad"; if(tx) tx.textContent="Update needed";
+    const image = (/\(([0-9a-f]{12})[0-9a-f]*\)/.exec(String(detail||""))||[])[1] || "";
+    $("updBody").innerHTML = `<p>The tokumai server runs a version this app does not know. Most likely this app is out of date.</p>
+      <p><b>Install the latest version of tokumai to continue.</b></p>
+      <p class="hint">Nothing was sent. The app only talks to a server whose software it can verify, and it did not recognise this one${image ? " (" + esc(image) + "…)" : ""}. Your chats and your account stay on this device.</p>`;
+    openScrim("updScrim");
+  }
+  function closeOutdated(){ $("updScrim").classList.remove("open"); }
   // Progress events from Rust — each one is a step that is REALLY starting now:
   // directory (cold cache only) · keys · client · gateway · cover · server · online | failed.
   function onMixnetPhase(p){
     if(!p) return;
+    if(p.step==="outdated"){ showOutdated(p.detail); return; }
+    if(appOutdated) return;                       // nothing to retry: see showOutdated
     // The first connect belongs to the start screen: its mark fills by these same steps.
     if(!everConnected){
       if(p.step==="ready") bootFinish();
@@ -4056,6 +4088,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // The Memory Palace: the index of what this chat may read goes with the question —
     // titles and descriptions of its Space's files (and General's, unless the Space is
     // strict), never a file marked "never send" — and the model may ask for a file.
+    // The memory this chat's first question is asked in is the one it stays with: it may
+    // go without memory and come back, never over to the other (palace.js::switchVerdict).
+    if(!current.spaceWas){ const sid = palSpaceId(current); if(sid) current.spaceWas = sid; }
     // A chat left behind is being looked at for memory right now: this question waits for
     // it (a little), so that what was just learned already counts.
     if(palWork && palActiveFor(current)){
@@ -4111,7 +4146,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         ai.streaming=false; busy=false;
         if(ai.dismissed){ ai.collapsed=true; const paid = evt.usage && (evt.usage.priceToku ?? evt.usage.priceScrai); if(typeof paid==="number") ai.paidToku=paid; }
         if(!tFirst) tFirst=performance.now();                       // image reply: no deltas
-        if(typeof evt.balance==="number"){ balance=evt.balance; if(plan && typeof evt.allowanceLeft==="number") plan.left=evt.allowanceLeft; renderBal(); }
+        if(typeof evt.balance==="number") balanceAfter(evt.balance);
         if(Array.isArray(evt.images) && evt.images.length){
           ai.images=evt.images;
           // Split the wait. Everything up to the first chunk was the model; everything
@@ -5080,6 +5115,16 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   /// What the account holds: this month's remaining allowance plus credit bought outright.
   function accountToku(){ return balance; }
   function planLeft(){ return Number(plan && plan.left) || 0; }
+  // The balance as an answer reports it. What was spent came out of this month's
+  // allowance first (the enclave spends it before anything else), so the meter moves by
+  // the same amount — it used to stand still until the next "Check balance", and the two
+  // numbers on the account sheet disagreed by everything asked since (2026-11-26).
+  function balanceAfter(now){
+    const spent = balance - now;
+    if(plan && spent > 0 && planLeft() > 0) plan.left = Math.max(0, planLeft() - spent);
+    balance = now;
+    renderBal();
+  }
   /// What is left of THIS MONTH, wherever it sits. Drawing coins moves allowance from the
   /// account onto the device; it is still this month's and still unspent. So the month is
   /// what the account still holds plus what was drawn and not yet spent — and "drawn" can
@@ -5656,7 +5701,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const files = palFilesFor(current);
     const msgs = [...body.messages];
     const used = [];
-    let rounds = 0, cost = 0, tin = 0, tout = 0;
+    let rounds = 0, reads = 0, cost = 0, tin = 0, tout = 0;
     const go = () => Backend.chat({ ...body, messages: msgs }, {
       onPhase: h.onPhase, onDelta: h.onDelta, onError: h.onError,
       onDone: async (evt)=>{
@@ -5668,7 +5713,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
           msgs.push({ role:"assistant", content: evt.text || "", toolCalls: calls });
           for(const c of calls){
             const fid = c && c.args && c.args.file_id;
-            const r = toolResult(files, fid);
+            // Three files per question, however the model asks for them — one by one or
+            // all in one answer (until 2026-11-26 it was three ROUNDS, of any size).
+            const r = reads < MAX_READS ? toolResult(files, fid) : { content: "This file is not available.", title: "", space: "", found: false };
+            reads++;
             // The title shown is this device's.
             h.onMemory && h.onMemory("request", r.title || "?");
             await new Promise(ok=>setTimeout(ok, 400));
@@ -5696,7 +5744,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // "Context used" under an answer: the Spaces that were read and, unfolded, exactly what
   // went to the model, file by file. (Answers from before Spaces list titles only.)
   function memUsedHtml(used){
-    const items = used.map(u => typeof u === "string" ? { title: u } : (u || {}));
+    const txt = (x)=> x == null ? "" : String(x);
+    const items = used.map(u => typeof u === "string" ? { title: u } : (u && typeof u === "object" ? { space: txt(u.space), title: txt(u.title), text: txt(u.text) } : {}));
     const spaces = [...new Set(items.map(u=>u.space).filter(Boolean))];
     const head = t("palace.used") + (spaces.length ? ": " + spaces.join(" · ") : "");
     const body = items.map(u=>`<div class="mu-f">${esc((spaces.length && u.space ? u.space + " › " : "") + (u.title||""))}</div>` + (u.text ? `<pre>${esc(u.text)}</pre>` : "")).join("");
@@ -5730,7 +5779,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const to = el.dataset.sid || "", from = palSpaceId(current);
     closeSpacePick();
     const running = !!(current && messages.length);
-    const verdict = running ? switchVerdict(from, to) : (from === to ? "same" : "ok");
+    const verdict = running ? switchVerdict(from, to, current.spaceWas || "") : (from === to ? "same" : "ok");
     if(verdict === "same") return;
     if(busy){ setStatus("wait for the current answer to finish before changing the Space"); return; }
     if(verdict === "new"){
@@ -5895,10 +5944,30 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function palUnmark(id){ palPendingSave(palPendingIds().filter(x=>x!==id)); }
   // The provider a chat was held with: its memory is looked for by that provider's
   // cheapest text model (its terms are accepted, and it has seen the chat already).
-  function palVendorOf(sess){
-    const last = [...((sess && sess.messages)||[])].reverse().find(m=>m.role==="ai" && m.model && modelByName(m.model));
-    const m = last ? modelByName(last.model) : (sess && sess.model ? modelByName(sess.model) : null);
-    return (m && m.vendor) || "";
+  // A question belongs to whoever answered it: a chat whose model changed is looked at in
+  // parts (palace.js::batchOf), and an answer by a model that is not in the list any more
+  // is passed over — never sent to "the provider of the last answer", which may not have
+  // seen it at all (until 2026-11-26).
+  const palVendorOfMsg = (m)=>{ const x = m && m.model ? modelByName(m.model) : null; return (x && x.vendor) || ""; };
+  // Where a chat has been looked at up to, written to the chat as it is NOW: the open
+  // one in place, any other read afresh — a copy loaded a while ago may be behind, and
+  // saving it would take an exchange back.
+  async function palSaveAt(s, upto, cost){
+    const live = (current && current.id === s.id) ? current : (await Vault.load(s.id).catch(()=>null)) || s;
+    live.palaceAt = Math.max(Number(live.palaceAt)||0, upto);
+    if(cost){ const last = [...(live.messages||[])].slice(0, upto).reverse().find(m=>m.role==="ai"); if(last) last.memToku = (Number(last.memToku)||0) + cost; }
+    s.palaceAt = live.palaceAt;
+    try{ await Vault.save(live); }catch(_){}
+    return live;
+  }
+  // The next part of a chat to look at; exchanges nobody known answered are passed over.
+  async function palNextBatch(s){
+    let b = batchOf(s, BATCH_CHARS, palVendorOfMsg);
+    for(let i = 0; i < 100 && !b.vendor && b.upto > (Number(s.palaceAt)||0); i++){
+      await palSaveAt(s, b.upto);
+      b = batchOf(s, BATCH_CHARS, palVendorOfMsg);
+    }
+    return b;
   }
   function extractionModel(vendor){
     const pool = models.filter(m=>m.kind!=="image" && m.vendor===vendor);
@@ -5923,17 +5992,18 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     for(const id of palPendingIds().reverse()){        // the latest first
       if(id === except) continue;
       const s = (current && current.id === id) ? current : await Vault.load(id).catch(()=>null);
-      const space = s ? palSpaceId(s) : "", vendor = s ? palVendorOf(s) : "";
-      const b = s ? batchOf(s, BATCH_CHARS) : null;
-      if(!s || !space || !vendor || !worthExtracting(b.turns)){ palUnmark(id); continue; }
-      const k = space + "|" + vendor;
-      if(!groups.has(k)) groups.set(k, { space, vendor, items: [], size: 0 });
+      const space = s ? palSpaceId(s) : "";
+      const b = s && space ? await palNextBatch(s) : null;
+      if(!b || !b.vendor || !worthExtracting(b.turns)){ palUnmark(id); continue; }
+      const k = space + "|" + b.vendor;
+      if(!groups.has(k)) groups.set(k, { space, vendor: b.vendor, items: [], size: 0 });
       const g = groups.get(k);
       if(g.items.length && g.size + b.size > BATCH_CHARS) continue;      // the next time
       g.items.push({ s, turns: b.turns, upto: b.upto }); g.size += b.size;
     }
     for(const g of groups.values()){
       if(busy) break;                                  // a question is on its way: the rest waits
+      if(palDiffState && palDiffState.ask) break;      // a sheet is waiting for an answer: one at a time
       await palExtractGroup(g, {});
     }
   }
@@ -5953,11 +6023,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(palOpts().updates === "off" && !manual) return;
     // Never beside a question in flight: it would wait behind it on the one connection.
     if(palExtracting || busy){ if(manual) setStatus("wait for the current answer to finish"); return; }
-    const b = batchOf(sess, BATCH_CHARS);
-    const vendor = palVendorOf(sess) || (modelByName(currentModel)||{}).vendor || "";
-    if(!worthExtracting(b.turns) || !vendor){ if(manual) palToast(t("palace.menu.nothing")); return; }
+    const b = await palNextBatch(sess);
+    if(!b.vendor || !worthExtracting(b.turns)){ if(manual) palToast(t("palace.menu.nothing")); return; }
     if(manual) palToast(t("palace.menu.saving"));
-    await palExtractGroup({ space, vendor, items: [{ s: sess, turns: b.turns, upto: b.upto }] }, { manual });
+    await palExtractGroup({ space, vendor: b.vendor, items: [{ s: sess, turns: b.turns, upto: b.upto }] }, { manual });
   }
   async function palExtractGroup(g, { manual } = {}){
     const { space, items } = g;
@@ -5974,19 +6043,21 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // Room for the model to think first: OpenAI's reasoning counts against the same
       // budget, and at 1024 a small model ran out before writing a word — the facts were
       // lost without a sign (2026-11-23). Billed at what is used, not at the cap.
-      const r = await Backend.chatRaw({ model, messages: msgs, maxTokens: 4096, thinkingBudget: 0 });
+      // A request that never answers must not hold every later one back (and every
+      // question, which waits for this): given up after three minutes.
+      const r = await Promise.race([
+        Backend.chatRaw({ model, messages: msgs, maxTokens: 4096, thinkingBudget: 0 }),
+        new Promise((_, no)=>setTimeout(()=>no(new Error("the memory update did not come back")), 180_000)),
+      ]);
       // These turns are done, whatever came out of them. The cost stands under the last
-      // answer of the first chat.
+      // answer looked at of the first chat.
       const cost = Number(r && r.cost) || 0;
       for(const [i, x] of items.entries()){
-        x.s.palaceAt = x.upto;
-        const last = [...(x.s.messages||[])].reverse().find(m=>m.role==="ai");
-        if(i === 0 && last && cost){ last.memToku = (Number(last.memToku)||0) + cost; }
-        try{ await Vault.save(x.s); }catch(_){}
-        if(!worthExtracting(pendingTurns(x.s))) palUnmark(x.s.id);
+        const live = await palSaveAt(x.s, x.upto, i === 0 ? cost : 0);
+        if(!worthExtracting(pendingTurns(live))) palUnmark(x.s.id);
       }
-      if(typeof r.balance === "number"){ balance = r.balance; renderBal(); }
-      if(items.some(x=>x.s === current)) renderThread();
+      if(typeof r.balance === "number") balanceAfter(r.balance);
+      if(items.some(x=>current && x.s.id === current.id)) renderThread();
       // Kept as said: the person chose the palace and decides what goes into it — but
       // for what is never kept (a secret, anywhere; who the person is, in Confidential),
       // and that is told with its reason.
@@ -6232,9 +6303,12 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const k = el.dataset.k;
     const enabled = k === "enabled" ? !!el.checked : !!palStatus.enabled;
     const localOnly = k === "localOnly" ? !!el.checked : !!palStatus.localOnly;
+    const synced = !!palStatus.enabled && !palStatus.localOnly;
     try{ palStatus = await Backend.palaceSetConfig(enabled, localOnly); }catch(e){ setStatus("memory: "+((e&&e.message)||e)); }
     renderPalInd();
-    if(enabled && !localOnly) Backend.palaceSync(false).catch(()=>{});
+    // A new session — and with it what waits going up — only when syncing was just turned
+    // ON: any other switch must not send this session's facts up early.
+    if(enabled && !localOnly && !synced) Backend.palaceSync(false).catch(()=>{});
     await palaceRefresh();
     renderPalace();
   }
@@ -6318,7 +6392,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     cancelUpload, voiceTap, voiceStopTap, voiceSendTap, voiceCancelTap,
     openPalace, closePalace, palaceIndTap, palaceSyncNow, palaceOptIn, closePalDiff, palLogUndo, palLogClear,
     palAskSave, palAskDiscard, palFileEdit, palFileNever, palFileDelete, palLineEdit, palLineMove,
-    openSpacePick, closeSpacePick, spacePick, spaceToPalace,
+    openSpacePick, closeSpacePick, spacePick, spaceToPalace, closeOutdated,
     palFileFold, palLineNever, palLineDelete, palLineAdd, palNewFile, palToggle, palSet, palConfirmNo, palConfirmYes,
     palaceWipeTap, palaceExportTap, palaceImportTap, palaceImportPicked });
 

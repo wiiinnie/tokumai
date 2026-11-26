@@ -56,6 +56,36 @@ const BACKOFF_MAX_MS: u64 = 30 * 60_000;
 /// When the account last spent or minted a blind note (`lib.rs` notes the moment).
 pub static LAST_SPEND_MS: AtomicU64 = AtomicU64::new(0);
 
+/// Counts every time the palace on this device is thrown away (`forget`: a wipe, a new
+/// account, the phrase removed). A visit that began before notes the number and writes
+/// nothing once it has moved on — or it would bring the deleted palace back, or carry
+/// one account's memory into the next account's file (audit R4, 2026-11-26).
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::SeqCst)
+}
+
+/// Two namespaces of one person are never touched close together, whatever made them
+/// due at the same moment — a phone asleep past both moments, a stretch without a
+/// route, two wipes in a queue (audit R1 and R2, 2026-11-26: the moments were given
+/// minutes apart, and nothing held them apart when they were kept). The last namespace
+/// touched and when; another one waits at least `NEXT_SLOT_MS`.
+static LAST_TOUCH: std::sync::Mutex<(String, u64)> = std::sync::Mutex::new((String::new(), 0));
+/// `target` as in `Config::wipes` (`wipe_space(id)` for a Space). None: go ahead. Some:
+/// not before this moment.
+pub fn too_soon(target: &str, now: u64) -> Option<u64> {
+    let last = LAST_TOUCH.lock().ok()?;
+    if last.0.is_empty() || last.0 == target || now.saturating_sub(last.1) >= NEXT_SLOT_MS.0 {
+        return None;
+    }
+    Some(last.1 + rand_between(NEXT_SLOT_MS.0, NEXT_SLOT_MS.1))
+}
+pub fn touched(target: &str, now: u64) {
+    if let Ok(mut last) = LAST_TOUCH.lock() {
+        *last = (target.to_string(), now);
+    }
+}
+
 /// Namespaces whose copy at the enclave is to be deleted (`Config::wipes`): a Space's
 /// (by its id — or, for a Space of the day there were Spaces made by hand, its secret),
 /// that day's registry, the first layout's.
@@ -113,6 +143,9 @@ pub struct Local {
     pub dirty: BTreeMap<String, u64>,
     /// Files deleted here whose blobs are still on the server.
     pub gone: BTreeSet<String>,
+    /// The revision at which each of them was deleted: like any change, a deletion goes
+    /// to the enclave at the session after the one it was made in (`upload_rev`).
+    pub gone_at: BTreeMap<String, u64>,
     pub rev: u64,
     /// Changes up to this revision go up at this session's visit: what was waiting when
     /// the session began. What the session itself learns waits for the next one.
@@ -164,6 +197,9 @@ fn path(dir: &Path) -> PathBuf {
 pub fn load(dir: &Path, root: &PalaceRoot) -> (Store, Vec<String>) {
     let Ok(raw) = std::fs::read(path(dir)) else { return (Store::default(), Vec::new()) };
     let open = |k: &PalaceKeys| k.open_local(&raw).ok().and_then(|p| serde_json::from_slice::<Value>(&p).ok());
+    // Only what was ever at the enclave is deleted there: a palace that stayed on the
+    // device has no namespace to name.
+    let synced = |l: &Value| l["remote"].as_object().is_some_and(|o| !o.is_empty()) || l["last_sync_ms"].as_u64().unwrap_or(0) > 0;
     if let Some(s) = open(&root.local()).and_then(|v| serde_json::from_value(v).ok()) {
         return (s, Vec::new());
     }
@@ -172,10 +208,13 @@ pub fn load(dir: &Path, root: &PalaceRoot) -> (Store, Vec<String>) {
         if let Ok(general) = serde_json::from_value::<Local>(v["spaces"][GENERAL_ID].clone()) {
             s.spaces.insert(GENERAL_ID.into(), general);
         }
-        let mut wipes = vec![WIPE_REGISTRY.to_string()];
+        let mut wipes = Vec::new();
+        if v["reg_remote"].as_u64().unwrap_or(0) > 0 {
+            wipes.push(WIPE_REGISTRY.to_string());
+        }
         for x in v["registry"]["spaces"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
             if let (Some(id), Some(secret)) = (x["id"].as_str(), x["secret"].as_str()) {
-                if id != GENERAL_ID {
+                if id != GENERAL_ID && synced(&v["spaces"][id]) {
                     wipes.push(wipe_space(secret));
                 }
             }
@@ -183,8 +222,17 @@ pub fn load(dir: &Path, root: &PalaceRoot) -> (Store, Vec<String>) {
         return (s, wipes);
     }
     match open(root.first_layout()) {
-        Some(v) => (from_first_layout(&v), vec![WIPE_FIRST_LAYOUT.to_string()]),
-        None => (Store::default(), Vec::new()),
+        Some(v) => (from_first_layout(&v), if synced(&v) { vec![WIPE_FIRST_LAYOUT.to_string()] } else { Vec::new() }),
+        None => {
+            // A file that is there and opens under none of this phrase's keys: damaged, or
+            // another phrase's. Not written over by the empty palace that follows — set
+            // aside once, so that what it held is not lost without a trace (audit R9).
+            let aside = dir.join(format!("{FILE}.unreadable"));
+            if !aside.exists() {
+                let _ = std::fs::rename(path(dir), aside);
+            }
+            (Store::default(), Vec::new())
+        }
     }
 }
 
@@ -228,12 +276,17 @@ pub fn save(dir: &Path, root: &PalaceRoot, s: &Store) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// The palace on this device, thrown away. Call it holding the lock that guards the file
+/// (`AppState::palace_local`): a visit in flight checks `generation()` under the same
+/// lock, and writes nothing after this.
 pub fn forget(dir: &Path) {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
     let _ = std::fs::remove_file(path(dir));
+    let _ = std::fs::remove_file(dir.join(format!("{FILE}.unreadable")));
 }
 
 impl Local {
-    fn touch(&mut self, file_id: &str) {
+    pub fn touch(&mut self, file_id: &str) {
         self.rev += 1;
         self.dirty.insert(file_id.to_string(), self.rev);
     }
@@ -352,6 +405,11 @@ pub fn schedule(s: &mut Store, now: u64, at_once: bool) {
 /// General): each of the two Spaces is merged into the one here. Returns how many facts
 /// it changed here.
 pub fn import(s: &mut Store, data: &Value) -> Result<usize, String> {
+    // What a namespace may hold at the enclave is 2 MB: a file beyond that could be
+    // taken in here and then never go up, and hold everything after it back.
+    if data.to_string().len() > 2_000_000 {
+        return Err("this export is larger than a Memory Palace can be (2 MB)".into());
+    }
     let first;
     let spaces: &[Value] = match data["schema"].as_str() {
         Some("tokumai/palace-export@2") => data["spaces"].as_array().map(Vec::as_slice).unwrap_or(&[]),
@@ -516,6 +574,7 @@ pub fn apply(l: &mut Local, ops: &[Op], now: u64) -> Vec<Value> {
                 l.dirty.remove(&fid);
                 l.gone.insert(fid.clone());
                 l.touch(MANIFEST_ID);
+                l.gone_at.insert(fid.clone(), l.rev);
                 done.push(json!({ "op": "file.delete", "fileId": fid, "fileTitle": title }));
             }
             _ => {}
@@ -531,7 +590,9 @@ pub fn merge_remote(l: &mut Local, file_id: &str, plain: &[u8]) -> Result<usize,
     let live = |f: &MemFile| -> BTreeMap<String, String> { f.lines.iter().filter(|x| !x.deleted).map(|x| (x.id.clone(), x.text.clone())).collect() };
     match file_id {
         MANIFEST_ID => {
-            let theirs: Manifest = serde_json::from_slice(plain).map_err(|e| format!("the palace index is unreadable: {e}"))?;
+            let mut theirs: Manifest = serde_json::from_slice(plain).map_err(|e| format!("the palace index is unreadable: {e}"))?;
+            // A file cannot bear the index's own name (its facts would never sync), nor none.
+            theirs.files.retain(|f| !f.id.is_empty() && f.id != MANIFEST_ID);
             let merged = core::merge_manifest(&l.manifest, &theirs);
             let changed = merged.files.iter().filter(|f| !l.manifest.files.contains(f)).count();
             // A file deleted elsewhere goes here too.
@@ -797,6 +858,10 @@ mod tests {
         let root = PalaceRoot::from_mnemonic(M).unwrap();
         let mut old = Local::default();
         let fid = apply(&mut old, &[op(json!({ "op": "add", "newFileTitle": "Family", "text": "Daughter is called [PERSON_1]" }))], 1)[0]["fileId"].as_str().unwrap().to_string();
+        // Never synced: there is nothing at the enclave to delete.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(path(&dir), root.first_layout().seal_local(&serde_json::to_vec(&old).unwrap())).unwrap();
+        assert!(load(&dir, &root).1.is_empty());
         old.remote.insert(fid.clone(), 3);
         let mut v = serde_json::to_value(&old).unwrap();
         v["placeholders"] = json!({ "schema": "tokumai/palace-placeholders@1", "map": [{ "ph": "[PERSON_1]", "value": "Anna", "kind": "person", "updated": 1 }] });
@@ -823,8 +888,10 @@ mod tests {
             "registry": { "schema": "tokumai/palace-registry@1", "spaces": [
                 { "id": "general", "title": "General", "secret": "general" },
                 { "id": "s_1", "title": "Health", "secret": "abc123", "strict": true },
+                { "id": "s_2", "title": "Never synced", "secret": "def456" },
             ] },
-            "spaces": { "general": general, "s_1": Local::default() },
+            "reg_remote": 2,
+            "spaces": { "general": general, "s_1": { "last_sync_ms": 5 }, "s_2": Local::default() },
         });
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(path(&dir), root.registry_of_a_day().seal_local(&serde_json::to_vec(&v).unwrap())).unwrap();
@@ -833,6 +900,28 @@ mod tests {
         assert_eq!(s.spaces.keys().collect::<Vec<_>>(), [GENERAL_ID]);
         assert_eq!(s.spaces[GENERAL_ID].remote[&fid], 2, "General's namespace is the same as before");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_namespaces_are_never_touched_close_together_and_a_deletion_waits_like_any_change() {
+        let now = 50_000_000;
+        assert_eq!(too_soon(&wipe_space(GENERAL_ID), now), None, "nothing was touched yet");
+        touched(&wipe_space(GENERAL_ID), now);
+        assert_eq!(too_soon(&wipe_space(GENERAL_ID), now + 1_000), None, "the same namespace again is no link");
+        let until = too_soon(&wipe_space(CONFIDENTIAL_ID), now + 5_000).expect("another namespace, five seconds later");
+        assert!(until >= now + NEXT_SLOT_MS.0 && until <= now + NEXT_SLOT_MS.1);
+        assert!(too_soon(WIPE_REGISTRY, now + NEXT_SLOT_MS.0 - 1).is_some());
+        assert_eq!(too_soon(&wipe_space(CONFIDENTIAL_ID), now + NEXT_SLOT_MS.0), None);
+        // A file deleted during a session is deleted at the enclave at the next one.
+        let mut l = Local::default();
+        let fid = apply(&mut l, &[op(json!({ "op": "add", "newFileTitle": "X", "text": "y" }))], 1)[0]["fileId"].as_str().unwrap().to_string();
+        l.upload_rev = l.rev;
+        apply(&mut l, &[op(json!({ "op": "file.delete", "fileId": fid }))], 2);
+        assert!(l.gone.contains(&fid) && l.gone_at[&fid] > l.upload_rev);
+        // The palace thrown away: whoever began before knows.
+        let before = generation();
+        forget(&std::env::temp_dir().join(format!("tokumai-palace-{}", core::new_id(""))));
+        assert!(generation() > before);
     }
 
     #[test]

@@ -2,8 +2,16 @@
 
 Two read-only reviews by separate reviewers, one of the interface (`app/public/`), one
 of the Rust side (`crates/core/src/palace.rs`, `app/src-tauri/src/palace.rs`, the palace
-section of `app/src-tauri/src/lib.rs`). Nothing here is fixed yet. "Confirmed" means the
-reviewer traced the code path; "plausible" means it needs a test.
+section of `app/src-tauri/src/lib.rs`). "Confirmed" means the reviewer traced the code path;
+"plausible" means it needs a test.
+
+**Fixed on 2026-11-26** (the commit after the one that added this file): I1, I2, I3, I4,
+I5, I6, I7, I10, I11, I12 (the non-string entry), and of I8 the overwritten sheet; R1,
+R2, R3, R4, R5, R6 (the stalled queue and the import's size; tombstones are still never
+pruned), R7, R9, and of R10 the `manifest` id, the partial import and the unbounded
+`skipped`. **Still open:** I8 (rename rows blank in the "ask" sheet), I9, I12 ("Context
+used" omits refused reads), R8, R10 (duplicate visit after "Sync now"; deleted facts'
+text in the log until cleared), R11.
 
 ## Interface
 

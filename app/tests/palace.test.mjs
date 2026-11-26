@@ -59,12 +59,17 @@ test("a chat reads its own Space and nothing of the other", () => {
   assert.ok(!JSON.stringify(buildIndex(filesFor(spaces, GENERAL))).includes("Health"));
 });
 
-test("a running chat never changes between General and Confidential", () => {
+test("a running chat never changes between General and Confidential, by whatever way", () => {
   assert.equal(switchVerdict(GENERAL, GENERAL), "same");
   assert.equal(switchVerdict(GENERAL, CONFIDENTIAL), "new");
   assert.equal(switchVerdict(CONFIDENTIAL, GENERAL), "new");
-  assert.equal(switchVerdict("", CONFIDENTIAL), "ok");
+  assert.equal(switchVerdict("", CONFIDENTIAL), "ok", "a chat that never had a memory may take one");
   assert.equal(switchVerdict(CONFIDENTIAL, ""), "ok");
+  // Not in two taps through "No memory" either: the chat was in General.
+  assert.equal(switchVerdict("", CONFIDENTIAL, GENERAL), "new");
+  assert.equal(switchVerdict("", GENERAL, CONFIDENTIAL), "new");
+  assert.equal(switchVerdict("", GENERAL, GENERAL), "ok", "back into its own");
+  assert.equal(switchVerdict(GENERAL, CONFIDENTIAL, GENERAL), "new");
 });
 
 test("a secret is never kept, and Confidential does not keep who it is about", () => {
@@ -77,6 +82,13 @@ test("a secret is never kept, and Confidential does not keep who it is about", (
   assert.ok(hasSecret("Seed: abandon ability able about above absent absorb abstract absurd abuse access accident"));
   assert.ok(!hasSecret("Likes to walk about the garden and able to cook"));
   assert.ok(hasSecret("OpenAI key sk-abcdefghijklmnopqrstuvwxyz012345"));
+  // … however they are written: a date or a code after a card, a number before it, dots,
+  // full-width digits; a BIC or a bank's name after an IBAN, lower case, hyphens.
+  for (const t of ["4111 1111 1111 1111 12/27", "4111-1111-1111-1111 123", "4111.1111.1111.1111", "Card: 99 4111 1111 1111 1111", "４１１１ １１１１ １１１１ １１１１",
+    "DE89 3704 0044 0532 0130 00 BIC COBADEFFXXX", "de89370400440532013000", "DE89-3704-0044-0532-0130-00", "key sk_live_abcdefghijklmnop1234"]) assert.ok(hasSecret(t), t);
+  for (const t of ["Born in 1973, 182 cm, lives in 20095 Hamburg", "Runs 10 km on 2026-11-25 in 48 min"]) assert.ok(!hasSecret(t), t);
+  for (const t of ["(555) 123-4567", "555-123-4567", "+1 (555) 123-4567", "+49 (170) 1234567", "0170.123.45.67"]) assert.ok(hasContact(t), t);
+  for (const t of ["paid 0800 12345 euros", "weighs 82 kg since 2019-2020"]) assert.ok(!hasContact(t), t);
   assert.ok(hasContact("Mail is max@example.org") && hasContact("Reachable at +49 170 1234567"));
   assert.ok(!hasContact("Born in 1973, 182 cm, lives in 20095 Hamburg"));
   const space = (id) => ({ id, files: [{ id: "f", title: "X", lines: [{ id: "l1", text: "Old fact here" }] }] });
@@ -93,6 +105,13 @@ test("a secret is never kept, and Confidential does not keep who it is about", (
   const c = parseExtraction(answer, space(CONFIDENTIAL));
   assert.deepEqual(c.ops.map((o) => o.text), ["Takes blood pressure medication"]);
   assert.deepEqual(c.skipped.sort(), ["identity", "secret"]);
+  // A topic's title and description go out with every later question: held to the same.
+  const named = parseExtraction(JSON.stringify([
+    { op: "add", newFileTitleEnglish: "DE89 3704 0044 0532 0130 00", text: "Main account" },
+    { op: "add", newFileTitleEnglish: "Bank", newFileDescriptionEnglish: "Reach me at jane@example.com", text: "Has a savings plan" },
+    { op: "rename", fileId: "f", titleEnglish: "jane@example.com" },
+  ]), space(CONFIDENTIAL));
+  assert.deepEqual([named.ops, named.skipped.sort()], [[], ["identity", "secret"]]);
   // What the model itself left out is told too.
   assert.deepEqual(parseExtraction('[{"op":"skip","reason":"identity"}]', space(CONFIDENTIAL)), { ops: [], skipped: ["identity"] });
   // And the model is told the rules of the Space it writes to.
@@ -216,4 +235,28 @@ test("chats left behind go into one request, and a very long chat in parts", () 
   long.palaceAt = part.upto;
   assert.equal(batchOf(long, 350).turns[0], long.messages[3]);
   assert.equal(batchOf({ messages: [] }).turns.length, 0);
+});
+
+test("a chat whose model changed is looked at in parts, each by the provider that answered", () => {
+  const vendorOf = (m) => ({ "gpt": "OpenAI", "gemini": "Google", "nano-banana": "Google" })[m.model] || "";
+  const s = { messages: [
+    { role: "you", text: "I live in Hamburg" }, { role: "ai", text: "ok", model: "gpt" },
+    { role: "you", text: "I have two cats" }, { role: "ai", text: "nice", model: "gpt" },
+    { role: "you", text: "draw my cats" }, { role: "ai", text: "here", model: "nano-banana" },
+    { role: "you", text: "and a dog" }, { role: "ai", text: "done", model: "gone-model" },
+    { role: "you", text: "I like chess" }, { role: "ai", text: "good", model: "gemini" },
+  ] };
+  const a = batchOf(s, 60_000, vendorOf);
+  assert.deepEqual([a.vendor, a.turns.map((m) => m.text), a.upto], ["OpenAI", ["I live in Hamburg", "ok", "I have two cats", "nice"], 4], "Google never gets what only OpenAI saw");
+  s.palaceAt = a.upto;
+  const b = batchOf(s, 60_000, vendorOf);
+  assert.deepEqual([b.vendor, b.turns.length, b.upto], ["Google", 2, 6]);
+  s.palaceAt = b.upto;
+  const c = batchOf(s, 60_000, vendorOf);
+  assert.deepEqual([c.vendor, c.turns.length, c.upto], ["", 0, 8], "an answer by a model nobody knows any more is passed over, not sent to anyone");
+  s.palaceAt = c.upto;
+  assert.deepEqual([batchOf(s, 60_000, vendorOf).vendor, batchOf(s, 60_000, vendorOf).upto], ["Google", 10]);
+  // A question still waiting for its answer waits for it.
+  const open = { messages: [{ role: "you", text: "a" }, { role: "ai", text: "b", model: "gpt" }, { role: "you", text: "c" }] };
+  assert.deepEqual([batchOf(open, 60_000, vendorOf).turns.length, batchOf(open, 60_000, vendorOf).upto], [2, 2]);
 });
