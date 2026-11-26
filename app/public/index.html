@@ -2622,7 +2622,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const memUsed = (m.role==='ai' && Array.isArray(m.memUsed) && m.memUsed.length)
       ? memUsedHtml(m.memUsed) : '';
     const memCost = (m.role==='ai' && typeof m.memToku==="number" && m.memToku>0)
-      ? `<div class="sizenote">${esc(t("palace.diff.cost"))} · ${esc(formatToku(m.memToku))} TOKU</div>` : '';
+      ? `<div class="sizenote">${esc(t("palace.diff.cost"))} · ${esc(memNoteText(m.memNote))}${esc(formatToku(m.memToku))} TOKU</div>` : '';
     return text + memUsed + memCost
       + (m.att?attHtml(m.att,m.uploading):(m.uploading?uploadHtml(m.uploading):''))
       + (m.images&&m.images.length?imagesHtml(m.images,mi):'')
@@ -4921,11 +4921,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const setNav = (title)=>{ if(!modal) return; if(title){ modal.classList.add("subopen"); const t=modal.querySelector(".mnav-ttl"); if(t) t.textContent=title; } else modal.classList.remove("subopen"); };
     const ICONS = {"🌐":ACCT_ICON.globe,"🔑":ACCT_ICON.key,"📥":ACCT_ICON.down,"📲":ACCT_ICON.phone,"↻":ACCT_ICON.refresh,"⚠":ACCT_ICON.alert};
     const row = (page,ic,emoji,ttl,sub,tail)=>`<div class="catrow" data-click="acctNav" data-click-pass="this" data-page="${page}"><span class="ic ${ic}">${ICONS[emoji]||emoji}</span><span class="tx"><b>${ttl}</b><small>${sub}</small></span>${tail||`<span class="chev">›</span>`}</div>`;
+    // With a plan: one number, its bar, and when it resets — the month's allowance is the
+    // balance (credit bought outright, if any, has its own line below). It stood there
+    // three times: the headline, a sentence, and the meter (2026-11-26). Without a plan
+    // there is no meter, and the headline says what the account holds.
     const idcard = `<div class="idcard">
       <div class="fp">${esc(account.fingerprint)}</div>
       <div class="ses">account · fingerprint</div>
-      <div class="bal">${esc(formatToku(balance))} TOKU</div>
-      <div class="held">${creditSplit()}</div>
+      ${monthOpen() ? "" : `<div class="bal">${esc(formatToku(balance))} TOKU</div>
+      <div class="held">${creditSplit()}</div>`}
       ${allowanceHTML()}${keptCreditHTML()}
       ${checking
         ? `<div class="checkline busy">↻ Checking<span class="dots"></span> <span class="dim">· over the mixnet</span></div>`
@@ -5741,6 +5745,16 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     });
     return go();
   }
+  // What looking at a chat for memory came to, beside what it cost: so that the line
+  // under an answer is not read as "something was kept" when nothing was (it said
+  // "Memory update · 29 TOKU" under a question about a card number, 2026-11-26 — the
+  // look had run, and kept nothing).
+  function memNoteText(n){
+    if(!n || typeof n !== "object") return "";
+    const kept = Number(n.kept) || 0, refused = Array.isArray(n.skipped) && n.skipped.length > 0;
+    const said = kept === 1 ? t("palace.cost.kept1") : kept > 1 ? t("palace.cost.keptN", { n: kept }) : refused ? t("palace.cost.refused") : t("palace.cost.nothing");
+    return said + (kept && refused ? ", " + t("palace.cost.refused") : "") + " · ";
+  }
   // "Context used" under an answer: the Spaces that were read and, unfolded, exactly what
   // went to the model, file by file. (Answers from before Spaces list titles only.)
   function memUsedHtml(used){
@@ -6064,6 +6078,10 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       const { ops, skipped } = parseExtraction(r && r.text, sp);
       if(mode === "ask" && ops.length){ showPalAsk(ops, space, skipped); return; }
       const kept = await palApplyLogged(space, ops, skipped);
+      // Said under the answer the cost stands under.
+      const first = items[0], live = (current && current.id === first.s.id) ? current : await Vault.load(first.s.id).catch(()=>null);
+      const noted = live && [...(live.messages||[])].slice(0, first.upto).reverse().find(m=>m.role==="ai");
+      if(noted){ noted.memNote = { kept, skipped }; try{ await Vault.save(live); }catch(_){} if(live === current) renderThread(); }
       // Told only to someone who asked ("Save to Memory Palace"): what the palace does by
       // itself is in its log, on its screen, and never over what the person is doing.
       if(manual) palToast(kept ? t("palace.toast.updated") + " · " + palSpaceLabel(space) : skipped.length ? palSkippedText(skipped) : t("palace.menu.nothing"));
