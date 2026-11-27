@@ -1652,6 +1652,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     <div class="mb">
       <p>Your plan is on an account that lives on this device only. There is no e-mail and no password behind it, so nobody can give it back to you.</p>
       <p><b>Write down its 24 words</b> and you keep the plan if this phone is lost, and can use it on your other devices.</p>
+      <p class="hint" id="bkpKept" hidden>On this iPhone the account stays if you delete the app and install it again. Only “Remove from this device” takes it away. It is not in iCloud and does not move to a new phone — the 24 words do.</p>
       <p class="hint">You can do this at any time: menu → Account &amp; recovery.</p>
     </div>
     <div class="mf"><button class="btn" data-click="closeBackup">Later</button><button class="btn primary" data-click="backupNow">Back up now</button></div>
@@ -5065,7 +5066,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const phraseBlock = acctPhrase
       ? `<p class="hint">Write these ${acctPhrase.trim().split(/\s+/).length} words down. Anyone with them can spend your balance.</p><pre>${esc(acctPhrase)}</pre>
          <div class="btnrow"><button class="btn" id="copyPhraseBtn" data-click="copyPhrase">⧉ Copy phrase</button>${phraseVerified ? `` : `<button class="btn primary" data-click="startPhraseCheck">I have written them down</button>`}</div>`
-      : `<p class="pagelead">These 24 words are the only way back to your balance. Anyone with them can spend it — write them down, never photograph them.</p>
+      : `<p class="pagelead">These 24 words are the only way back to your balance. Anyone with them can spend it — write them down, never photograph them.</p>${isIOSNative() ? `<p class="hint">This iPhone keeps the account if the app is deleted and installed again (in its keychain, on this device only — not in iCloud). A new phone needs the 24 words.</p>` : ``}
          <div class="btnrow"><button class="btn primary" data-click="doAccountReveal">Show recovery phrase</button>${phraseVerified ? `` : `<button class="btn" data-click="startPhraseCheck">I have written them down</button>`}</div>`;
 
     const migratePage = acctView==="migrate"
@@ -5658,6 +5659,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function offerBackup(){
     if(phraseVerified || !account) return;
     closePlans();
+    $("bkpKept").hidden = !isIOSNative();
     openScrim("bkpScrim");
   }
   function closeBackup(){ $("bkpScrim").classList.remove("open"); }

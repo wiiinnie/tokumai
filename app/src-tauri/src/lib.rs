@@ -385,12 +385,29 @@ fn ui_plan(p: &Value) -> Value {
 /// is bought, and waits in the menu until it is done. Not after "Remove": the person
 /// took the account off this device and decides what comes next.
 fn with_an_account(dir: &Path) -> profile::Profile {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // The keychain is asked once per start, not at every read of the state.
+    static KEPT: AtomicBool = AtomicBool::new(false);
     let mut p = profile::load(dir);
     if p.mnemonic.is_none() && !p.removed {
-        p.mnemonic = Some(account::create_account().mnemonic);
+        // The app was deleted and is back: the account it had is in the keychain
+        // (`keystore::kept_phrase`), with the plan that was paid on it.
+        let kept = keystore::kept_phrase().filter(|m| account::from_mnemonic(m).is_ok());
+        let found = kept.is_some();
+        p.mnemonic = Some(kept.unwrap_or_else(|| account::create_account().mnemonic));
+        // Whether it was ever written down went with the app: the backup is offered again.
         p.phrase_verified = false;
         if profile::save(dir, &p).is_err() {
             p.mnemonic = None; // not kept: better none than one that is gone at the next start
+        } else if found {
+            log::warn!("[profile] the account this device had before is back, from the keychain");
+            KEPT.store(true, Ordering::Relaxed);
+        }
+    }
+    // An account from before 2026-11-27 is not in the keychain yet; a new one neither.
+    if let Some(m) = p.mnemonic.as_deref() {
+        if !KEPT.swap(true, Ordering::Relaxed) && keystore::kept_phrase().as_deref() != Some(m) {
+            keystore::keep_phrase(m);
         }
     }
     p
@@ -503,6 +520,7 @@ async fn account_new(app: AppHandle, force: Option<bool>) -> Result<Value, Strin
     p.removed = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
+    keystore::keep_phrase(&a.mnemonic);
     forget_account_caches(&app).await;
     Ok(json!({ "mnemonic": a.mnemonic, "fingerprint": fingerprint(&a.account_id) }))
 }
@@ -519,6 +537,7 @@ async fn account_restore(app: AppHandle, mnemonic: String) -> Result<Value, Stri
     p.removed = false;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
+    keystore::keep_phrase(&a.mnemonic);
     forget_account_caches(&app).await;
     Ok(json!({ "fingerprint": fingerprint(&a.account_id) }))
 }
@@ -535,6 +554,8 @@ async fn account_delete(app: AppHandle) -> Result<Value, String> {
     p.removed = true;
     p.pending_plan_session = None;
     profile::save(&dir, &p)?;
+    // From the keychain too, or the next install would bring back what was removed.
+    keystore::forget_phrase();
     forget_account_caches(&app).await;
     Ok(json!({ "ok": true }))
 }
@@ -885,10 +906,19 @@ async fn iap_buy(app: AppHandle, product_id: String) -> Result<Value, String> {
     // balance as the enclave has it goes back with the answer — the interface shows it
     // without asking again. Until 2026-11-27 a paid plan could stand at nothing until
     // "Check balance" was tapped.
-    let mut balance = call(&app, "balance", json!({})).await.ok();
+    let mut balance = match call(&app, "balance", json!({})).await {
+        Ok(b) => Some(b),
+        Err(e) => {
+            log::warn!("[notes] no balance after the purchase: {e}");
+            None
+        }
+    };
     if !balance.as_ref().is_some_and(has_room) && !profile::load(&data_dir(&app)?).notes.is_empty() {
-        if let Ok(Some(_)) = redeem_due(&app, true).await {
-            balance = call(&app, "balance", json!({})).await.ok();
+        log::warn!("[notes] paid, minted, but the month is not there yet; redeeming once more");
+        match redeem_due(&app, true).await {
+            Ok(Some(_)) => balance = call(&app, "balance", json!({})).await.ok(),
+            Ok(None) => {}
+            Err(e) => log::warn!("[notes] the second redemption did not go through either: {e}"),
         }
     }
     let active = r["plan"]["active"] == true || balance.as_ref().is_some_and(|b| b["plan"]["active"] == true);
@@ -1420,7 +1450,24 @@ async fn notes_sync(app: &AppHandle) -> Result<Value, String> {
                 }
                 continue;
             }
-            if p.notes_done.contains(&key) || p.notes.iter().any(|n| n.rail == paid.rail && n.epoch == epoch) {
+            // An ended transaction can never be minted (the enclave refuses it), and says
+            // nothing about the month: the same subscription, bought again, pays the same
+            // month with a live one. Until 2026-11-27 the refusal was written down under
+            // the month, and the purchase that followed found the month "already made" —
+            // paid, and no plan. So: finished with Apple, and nothing recorded.
+            if paid.until_ms <= now {
+                if !tx.is_empty() {
+                    let _ = iap_ios::finish(&tx).await;
+                }
+                continue;
+            }
+            // A refusal for good belongs to the one payment period it was given for.
+            let refused = format!("!{key}:{}", paid.until_ms);
+            // A month is made when its note is in hand or was redeemed (kept in `spent`).
+            // A bare entry without its note is a refusal from before the line above, and
+            // is asked once more.
+            let redeemed = p.notes_done.contains(&key) && p.spent.iter().any(|n| n.rail == paid.rail && n.epoch == epoch);
+            if redeemed || p.notes_done.contains(&refused) || p.notes.iter().any(|n| n.rail == paid.rail && n.epoch == epoch) {
                 log::info!("[notes] {key}: already made on this device");
                 outcomes.push(json!({ "rail": paid.rail, "epoch": epoch, "result": "done" }));
                 // Finished with Apple too: a transaction left open is what StoreKit hands
@@ -1458,7 +1505,7 @@ async fn notes_sync(app: &AppHandle) -> Result<Value, String> {
                         // Never mintable: say so once in the done list, and acknowledge
                         // the transaction so Apple stops offering it.
                         let mut p = profile::load(&dir);
-                        p.notes_done.push(key);
+                        p.notes_done.push(refused);
                         profile::save(&dir, &p)?;
                         if !tx.is_empty() {
                             let _ = iap_ios::finish(&tx).await;
@@ -1469,7 +1516,15 @@ async fn notes_sync(app: &AppHandle) -> Result<Value, String> {
             }
         }
     }
-    let mut plan = redeem_due(app, !room).await.ok().flatten().unwrap_or(Value::Null);
+    // A redemption that failed is tried again by whoever called; it is written down, or
+    // nobody can say afterwards why a paid month stood at nothing (2026-11-27).
+    let mut plan = match redeem_due(app, !room).await {
+        Ok(p) => p.unwrap_or(Value::Null),
+        Err(e) => {
+            log::warn!("[notes] redeeming did not go through: {e}");
+            Value::Null
+        }
+    };
     if plan.is_null() {
         if let Ok(true) = reclaim_plan(app, &balance).await {
             plan = call(app, "balance", json!({})).await.map(|b| ui_plan(&b["plan"])).unwrap_or(Value::Null);

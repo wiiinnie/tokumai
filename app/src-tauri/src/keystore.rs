@@ -112,6 +112,42 @@ pub(crate) fn keychain_key(account: &str, what: &str) -> Result<[u8; 32], String
     }
 }
 
+/// The recovery phrase, kept a second time where deleting the app does not reach: the
+/// iPhone's keychain, as an item that is this device's only (no iCloud, no backup, no
+/// other phone). Since 2026-11-27. The account is made without a word at the first start
+/// (App Review 5.1.1(v)), so a person can buy a plan before ever seeing the phrase; the
+/// app deleted and installed again then stood there with a new account, the paid month
+/// on the old one, and the App Store saying "you are subscribed". With this the same
+/// account is back. "Remove" in the app takes the item away as well. Nothing of it goes
+/// to the enclave or to Apple's servers. Elsewhere there is no such place (Android clears
+/// the Keystore with the app), and these do nothing.
+///
+/// A debug build keeps its own item: it has its own data directory beside the release
+/// app's on the same phone, and must not take that app's account.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+const PHRASE_ITEM: &str = if cfg!(debug_assertions) { "account-phrase.dev" } else { "account-phrase" };
+
+pub(crate) fn kept_phrase() -> Option<String> {
+    #[cfg(target_os = "ios")]
+    {
+        return ios::read_item(PHRASE_ITEM);
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+pub(crate) fn keep_phrase(_phrase: &str) {
+    #[cfg(target_os = "ios")]
+    if let Err(e) = ios::write_item(PHRASE_ITEM, _phrase) {
+        log::warn!("[profile] the phrase could not be kept in the keychain: {e}");
+    }
+}
+
+pub(crate) fn forget_phrase() {
+    #[cfg(target_os = "ios")]
+    ios::delete_item(PHRASE_ITEM);
+}
+
 /// Whether files are encrypted under a keychain key: everywhere, since 2026-10-08 (Android
 /// through the Keystore, see the module note). A file written before that, in the clear,
 /// is still read, and written back sealed the next time it is saved.
@@ -145,6 +181,22 @@ mod ios {
             unsafe { CFString::wrap_under_get_rule(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) }.into_CFType(),
         ));
         options
+    }
+
+    pub(super) fn read_item(account: &str) -> Option<String> {
+        let bytes = get_generic_password(KEYCHAIN_SERVICE, account).ok()?;
+        String::from_utf8(bytes).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    }
+
+    /// Written as this device's only. An item that is there is replaced: updating one in
+    /// place would keep whatever class it had.
+    pub(super) fn write_item(account: &str, text: &str) -> Result<(), String> {
+        let _ = delete_generic_password(KEYCHAIN_SERVICE, account);
+        set_generic_password_options(text.as_bytes(), device_only(account)).map_err(|e| e.to_string())
+    }
+
+    pub(super) fn delete_item(account: &str) {
+        let _ = delete_generic_password(KEYCHAIN_SERVICE, account);
     }
 
     /// A mark beside the data that this account's item has been made over; the keychain
