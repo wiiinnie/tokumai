@@ -1882,10 +1882,14 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       const gotModels = Array.isArray(s.models) ? s.models : [];
       if(gotModels.length) models = gotModels;
       account = s.account || null;
-      balance = Number(s.balance) || 0;
-      prepaid = Number(s.prepaid) || 0;
+      // The enclave did not answer (`error`): what was known stays. Taking the empty
+      // answer over would show a paid plan as nothing until the next good one (2026-11-27).
+      if(!s.error){
+        balance = Number(s.balance) || 0;
+        prepaid = Number(s.prepaid) || 0;
+        plan = (s.plan && typeof s.plan === "object") ? s.plan : null;
+      }
       notesWaiting = Number(s.notesWaiting) || 0;
-      plan = (s.plan && typeof s.plan === "object") ? s.plan : null;
       planLadder = Array.isArray(s.plans) ? s.plans : planLadder;
       consentVersion = String(s.consentVersion || consentVersion || "");
       attested = (s.attested && typeof s.attested === "object") ? s.attested : null;
@@ -5590,6 +5594,15 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         // is applied at once, the full state is fetched, and one more beat follows a few
         // seconds later in case the first fetch lost a race with the enclave's tick.
         applyBeat(r);
+        // Not said to be there before it is: asked for until the month shows (each beat
+        // also redeems a note that is waiting), for up to a minute.
+        for(let i = 0; i < 12 && !planActive(); i++){
+          planMsg = "✓ Paid. Activating your plan over mixnet…"; renderPlans();
+          try{ applyBeat(await Backend.mixnetHeartbeat()); }catch(_){}
+          if(!planActive()) await new Promise(ok=>setTimeout(ok, 4000));
+        }
+        planMsg = planActive() ? "✓ Your plan is active. This month's allowance is on your account."
+          : "✓ Paid. The plan is on its way and will show here shortly — nothing more to do.";
         await refreshState(); renderBal(); renderWebPlans();
         planBusy = false; renderPlans();
         offerBackup();

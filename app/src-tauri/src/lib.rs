@@ -879,9 +879,25 @@ async fn iap_buy(app: AppHandle, product_id: String) -> Result<Value, String> {
     // purchase into "this subscription has ended", nor hide that this one bought nothing.
     let rail = paid_from_jws(&jws).map(|p| p.rail);
     let mine: Vec<&Value> = r["outcomes"].as_array().map(|o| o.iter().filter(|x| rail.as_deref().is_some_and(|rl| x["rail"] == rl)).collect()).unwrap_or_default();
-    let active = r["plan"]["active"] == true || call(&app, "balance", json!({})).await.map(|b| b["plan"]["active"] == true).unwrap_or(false);
+    // The note is minted; the month is there once it is redeemed. `notes_sync` tried once
+    // and says nothing when that failed (the route is often being rebuilt just then: the
+    // App Store's sheet had the app in the background), so: once more here, and the
+    // balance as the enclave has it goes back with the answer — the interface shows it
+    // without asking again. Until 2026-11-27 a paid plan could stand at nothing until
+    // "Check balance" was tapped.
+    let mut balance = call(&app, "balance", json!({})).await.ok();
+    if !balance.as_ref().is_some_and(has_room) && !profile::load(&data_dir(&app)?).notes.is_empty() {
+        if let Ok(Some(_)) = redeem_due(&app, true).await {
+            balance = call(&app, "balance", json!({})).await.ok();
+        }
+    }
+    let active = r["plan"]["active"] == true || balance.as_ref().is_some_and(|b| b["plan"]["active"] == true);
     if active || mine.iter().any(|x| x["result"] == "minted") {
-        return Ok(json!({ "status": "ok", "plan": r["plan"] }));
+        let mut out = json!({ "status": "ok", "plan": r["plan"] });
+        if let Some(b) = &balance {
+            balance_fields(&mut out, b);
+        }
+        return Ok(out);
     }
     // The month of this payment went to another phrase: the note was made before (on this
     // device, for the account that was here then) or the enclave has one for it already.
