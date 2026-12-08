@@ -68,6 +68,8 @@ struct Route {
 
 struct AppState {
     conn: Mutex<Option<Connection>>,
+    /// Calls the route dead without waiting for `conn` to be free (`app_resumed`).
+    stale: std::sync::Arc<tokumai_client::app::Stale>,
     /// Rung when the person stops waiting for an answer.
     cancel: Notify,
     route: std::sync::Mutex<Route>,
@@ -103,6 +105,7 @@ impl Default for AppState {
     fn default() -> Self {
         AppState {
             conn: Mutex::new(None),
+            stale: Default::default(),
             cancel: Notify::new(),
             route: Default::default(),
             directory: Mutex::new(None),
@@ -186,6 +189,7 @@ fn new_connection(app: &AppHandle, p: &profile::Profile) -> Result<Connection, S
     let connector = Reporting { inner, app: app.clone() };
     let mut conn = Connection::new(Box::new(connector), target::policy()?);
     conn.on_step(steps(app.clone()));
+    conn.watch(app.state::<AppState>().stale.clone());
     Ok(conn)
 }
 
@@ -756,17 +760,26 @@ async fn plan_ladder(app: AppHandle) -> Result<Value, String> {
 
 /// Order a plan by card. `consent` carries the two confirmations and the version of the
 /// text they were given to; without them the enclave refuses. Returns the Stripe page.
+/// The checkout is opened under a claim of the phrase, not by the account (`cards`).
 #[tauri::command]
 async fn plan_checkout(app: AppHandle, tier: u64, yearly: bool, consent: Value) -> Result<Value, String> {
-    let r = call(&app, "plan.create", json!({ "tier": tier, "yearly": yearly, "consent": consent })).await?;
+    // After a restore the claims already used are not known yet; a checkout under one of
+    // them would still be found, but beside another subscription.
+    if let Err(e) = card_discover(&app).await {
+        log::warn!("[cards] before a checkout: {e}");
+    }
+    let (dir, p, account) = card_profile(&app)?;
+    let k = p.pending_card.as_ref().map(|c| c.k).unwrap_or_else(|| next_claim(&p));
+    let tag = core_notes::claim_tag(&core_notes::card_claim(&account.note_seed(), k));
+    let r = card_call(&app, "card.open", json!({ "tier": tier, "yearly": yearly, "consent": consent, "tag": tag })).await?;
     let session = r["session"].as_str().unwrap_or("").to_string();
     let checkout = r["checkout"].as_str().unwrap_or("").to_string();
     if session.is_empty() || !checkout.starts_with("https://") {
         return Err("no checkout came back — plans may not be on sale here".into());
     }
-    let dir = data_dir(&app)?;
     let mut p = profile::load(&dir);
-    p.pending_plan_session = Some(session);
+    p.pending_card = Some(profile::PendingCard { session, k });
+    p.pending_plan_session = None;
     profile::save(&dir, &p)?;
     Ok(json!({ "checkout": checkout, "expiresAt": r["expiresAt"] }))
 }
@@ -774,32 +787,90 @@ async fn plan_checkout(app: AppHandle, tier: u64, yearly: bool, consent: Value) 
 /// Whether the open checkout was paid: none | pending | paid (with the plan).
 #[tauri::command]
 async fn plan_poll(app: AppHandle) -> Result<Value, String> {
-    let dir = data_dir(&app)?;
-    let Some(session) = profile::load(&dir).pending_plan_session else { return Ok(json!({ "status": "none" })) };
-    let r = call(&app, "plan.status", json!({ "session": session })).await?;
-    if r["kind"] == "plan.paid" {
-        let mut p = profile::load(&dir);
-        p.pending_plan_session = None;
-        profile::save(&dir, &p)?;
-        return Ok(json!({ "status": "paid", "plan": ui_plan(&r["plan"]) }));
+    let (dir, p, account) = card_profile(&app)?;
+    // A checkout opened by an earlier build, for the account (the legacy path).
+    if let Some(session) = p.pending_plan_session.clone() {
+        let r = call(&app, "plan.status", json!({ "session": session })).await?;
+        if r["kind"] == "plan.paid" {
+            let mut p = profile::load(&dir);
+            p.pending_plan_session = None;
+            profile::save(&dir, &p)?;
+            return Ok(json!({ "status": "paid", "plan": ui_plan(&r["plan"]) }));
+        }
+        return Ok(json!({ "status": "pending" }));
     }
-    Ok(json!({ "status": "pending" }))
+    let Some(pending) = p.pending_card.clone() else { return Ok(json!({ "status": "none" })) };
+    let claim = card_claim_hex(&account, pending.k);
+    let r = match card_call(&app, "card.claim", json!({ "session": pending.session, "claim": claim })).await {
+        Ok(r) => r,
+        Err(e) if e.starts_with("final: ") => {
+            let mut p = profile::load(&dir);
+            p.pending_card = None;
+            profile::save(&dir, &p)?;
+            card_route_close().await;
+            return Err(e);
+        }
+        Err(e) => return Err(e),
+    };
+    if r["kind"] != "card.paid" {
+        return Ok(json!({ "status": "pending" }));
+    }
+    let sub = r["subscription"].as_str().unwrap_or("").to_string();
+    {
+        let mut p = profile::load(&dir);
+        if !sub.is_empty() && !p.cards.iter().any(|c| c.sub == sub) {
+            p.cards.push(profile::CardSub { k: pending.k, sub: sub.clone(), ..Default::default() });
+        }
+        p.cards_scanned = true;
+        profile::save(&dir, &p)?;
+    }
+    // Paid: the months become notes, and the first one the plan.
+    let s = card_sync(&app).await?;
+    let rail = format!("stripe:{sub}");
+    let p = profile::load(&dir);
+    let held = p.notes.iter().chain(p.spent.iter()).any(|n| n.rail == rail);
+    if s["plan"].is_null() && !held {
+        // Paid, and the note not made yet (Stripe slow to show the invoice, the route
+        // down): the checkout stays pending and the next poll tries again.
+        return Ok(json!({ "status": "pending", "trouble": s["trouble"] }));
+    }
+    let mut p = p;
+    p.pending_card = None;
+    profile::save(&dir, &p)?;
+    let plan = if s["plan"].is_null() { call(&app, "balance", json!({})).await.map(|b| ui_plan(&b["plan"])).unwrap_or(Value::Null) } else { s["plan"].clone() };
+    Ok(json!({ "status": "paid", "plan": plan }))
 }
 
+/// Another tier for a card plan. A plan bound to the account (the legacy path) changes at
+/// once, as before; a plan paid by notes changes from its next period (`cards`).
 #[tauri::command]
 async fn plan_change(app: AppHandle, tier: u64, yearly: bool) -> Result<Value, String> {
-    let mut r = call(&app, "plan.change", json!({ "tier": tier, "yearly": yearly })).await?;
-    r["plan"] = ui_plan(&r["plan"]);
-    Ok(r)
+    let balance = call(&app, "balance", json!({})).await?;
+    if balance["plan"]["rail"] == "stripe" {
+        let mut r = call(&app, "plan.change", json!({ "tier": tier, "yearly": yearly })).await?;
+        r["plan"] = ui_plan(&r["plan"]);
+        return Ok(r);
+    }
+    let (_, p, account) = card_profile(&app)?;
+    // The newest subscription is the running one: a phrase holds one plan at a time.
+    let card = p.cards.iter().filter(|c| !c.ended).max_by_key(|c| c.k).cloned().ok_or("no running card plan is known on this device")?;
+    let r = card_call(&app, "card.change", json!({ "subscription": card.sub, "claim": card_claim_hex(&account, card.k), "tier": tier, "yearly": yearly })).await;
+    card_route_close().await;
+    let r = r?;
+    Ok(json!({ "kind": "plan.changed", "added": 0, "fromMs": r["fromMs"], "plan": ui_plan(&balance["plan"]) }))
 }
 
-/// Forget an open checkout. Nothing is cancelled: an unpaid Stripe checkout expires.
+/// Forget an open checkout. Nothing is cancelled: an unpaid Stripe checkout expires. If
+/// it was paid after all, the next sync finds it under its claim.
 #[tauri::command]
-fn plan_forget(app: AppHandle) -> Result<Value, String> {
-    let dir = data_dir(&app)?;
-    let mut p = profile::load(&dir);
+async fn plan_forget(app: AppHandle) -> Result<Value, String> {
+    let (dir, mut p, _) = card_profile(&app)?;
     p.pending_plan_session = None;
+    if p.pending_card.take().is_some() {
+        p.cards_scanned = false;
+    }
     profile::save(&dir, &p)?;
+    card_route_close().await;
     Ok(json!({ "ok": true }))
 }
 
@@ -894,6 +965,9 @@ async fn iap_buy(app: AppHandle, product_id: String) -> Result<Value, String> {
     // The purchase becomes notes, and the notes become the month — the same path a launch
     // takes, so a crash between paying and minting costs nobody anything: Apple keeps
     // offering the transaction until it is finished, and the sync finishes it once minted.
+    // The App Store's sheet is done, and what follows takes the mixnet some twenty seconds:
+    // the interface says "paid" from here on, not that a checkout is being raised.
+    let _ = app.emit("iap-phase", json!({ "step": "paid" }));
     let r = notes_sync(&app).await?;
     // Judged by THIS purchase's own payment, not by whatever else Apple still holds: an
     // old, long-expired sandbox transaction refused on the way must not turn a good
@@ -976,10 +1050,12 @@ async fn iap_buy(_app: AppHandle, _product_id: String) -> Result<Value, String> 
     Err("App Store purchases exist only on iOS".into())
 }
 
+/// Outside the App Store the plans are bought by card, and their months become notes
+/// the same way (`card_sync`): at launch, and after a restore from the phrase.
 #[cfg(not(target_os = "ios"))]
 #[tauri::command]
-async fn iap_sync(_app: AppHandle, _restore: bool) -> Result<Value, String> {
-    Ok(json!({ "sent": 0, "plan": Value::Null, "trouble": Value::Null }))
+async fn iap_sync(app: AppHandle, _restore: bool) -> Result<Value, String> {
+    card_sync(&app).await
 }
 
 // ---- the route and the entry gateway (rule A1) ------------------------------------------
@@ -1135,6 +1211,12 @@ async fn mixnet_ping(app: AppHandle) -> Result<Value, String> {
 
 // ---- sleep and wake -------------------------------------------------------------------
 
+/// Away for this long and the old route is replaced without being asked first (mirrored
+/// as RESUME_LONG_PAUSE_MS in the interface, which says so while it happens).
+const LONG_PAUSE_MS: u64 = 90_000;
+/// How long the old route has to answer the one ping after a shorter pause.
+const RESUME_PING: std::time::Duration = std::time::Duration::from_secs(5);
+
 #[tauri::command]
 async fn app_hidden(app: AppHandle) {
     if let Some(c) = app.state::<AppState>().conn.lock().await.as_mut() {
@@ -1150,15 +1232,31 @@ async fn app_hidden(app: AppHandle) {
 async fn app_resumed(app: AppHandle, hidden_ms: u64, force: Option<bool>) -> Result<Value, String> {
     let started = std::time::Instant::now();
     let st = app.state::<AppState>();
+    // How long we were away is the interface's word, by the wall clock. The clock in here
+    // stands still while iOS has the process suspended, and nothing told the connection it
+    // was paused on iOS at all (`app_hidden` is Android's) — so after a weekend away the
+    // old transport was kept, called "alive" unasked, and the next call waited on a dead
+    // socket for minutes (2026-11-30).
+    let long = force.unwrap_or(false) || hidden_ms >= LONG_PAUSE_MS;
+    if long {
+        // Said BEFORE the lock is asked for: a call that holds it on the dead socket lets
+        // go of that socket now and builds the new route itself, with its steps shown.
+        st.stale.mark();
+    }
     let mut guard = st.conn.lock().await;
     let Some(c) = guard.as_mut() else { return Ok(json!({ "action": "alive", "ms": hidden_ms })) };
-    if force.unwrap_or(false) {
-        c.drop_transport();
-    } else {
+    if !long {
         c.resumed();
-    }
-    if c.has_transport() {
-        return Ok(json!({ "action": "alive", "ms": started.elapsed().as_millis() }));
+        // A short pause: the socket may have survived it or not (iOS freezes the app after
+        // some thirty seconds). One small exchange decides, so it is not the next question
+        // that finds out.
+        if c.has_transport() {
+            if c.answers(RESUME_PING).await {
+                return Ok(json!({ "action": "alive", "ms": started.elapsed().as_millis() }));
+            }
+            log::info!("[enclave] the old route did not answer after {} ms away — a fresh one", hidden_ms);
+            c.drop_transport();
+        }
     }
     c.ready().await?;
     log::info!("[enclave] route rebuilt after {} ms away in {} ms", hidden_ms, started.elapsed().as_millis());
@@ -1211,8 +1309,7 @@ async fn mixnet_heartbeat(app: AppHandle) -> Result<Value, String> {
 
 use tokumai_core::notes as core_notes;
 
-/// A paid period as the App Store states it.
-#[cfg(target_os = "ios")]
+/// A paid period as the App Store states it, or as the enclave read it off Stripe.
 struct Paid {
     rail: String,
     tier: u8,
@@ -1259,7 +1356,6 @@ fn paid_from_jws(jws: &str) -> Option<Paid> {
 /// rather than read from `expiresDate`, which Apple's sandbox sets minutes ahead: the
 /// product says a month, and a month is what the meter shows. None once the period is
 /// over.
-#[cfg(target_os = "ios")]
 fn next_reset(paid: &Paid, now: u64) -> Option<u64> {
     use tokumai_core::subscription::add_months_ms;
     let months = if paid.yearly { 12 } else { 1 };
@@ -1276,7 +1372,8 @@ async fn note_key(app: &AppHandle, epoch: u16) -> Result<Vec<u8>, String> {
 }
 
 /// Mint one note: blind it with the seed, have it signed under a throwaway key, unblind.
-#[cfg(target_os = "ios")]
+/// An App Store payment is minted over a transport made for the one request; a card
+/// payment over the payment's own route (`card_call`), which never carries the account.
 async fn mint_note(app: &AppHandle, paid: &Paid, epoch: u16, redeem_after_ms: u64) -> Result<profile::WalletNote, String> {
     use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
     let account = current_account(app)?;
@@ -1284,8 +1381,13 @@ async fn mint_note(app: &AppHandle, paid: &Paid, epoch: u16, redeem_after_ms: u6
     let pk = core_notes::public_from_spki(&note_key(app, epoch).await?)?;
     let note = core_notes::note_for(&seed, paid.tier, epoch);
     let (blinded, secret) = core_notes::blind(&pk, &note, &seed)?;
-    let throwaway = account::create_account();
-    let r = call_aside_as(app, &throwaway, "note.mint", json!({ "proof": paid.proof, "epoch": epoch, "blinded": B64.encode(&blinded) })).await?;
+    let body = json!({ "proof": paid.proof, "epoch": epoch, "blinded": B64.encode(&blinded) });
+    let r = if paid.rail.starts_with("stripe:") {
+        card_call(app, "note.mint", body).await?
+    } else {
+        let throwaway = account::create_account();
+        call_aside_as(app, &throwaway, "note.mint", body).await?
+    };
     let blind_sig = r["sig"].as_str().and_then(|x| B64.decode(x).ok()).ok_or("the enclave sent no signature")?;
     let sig = core_notes::finalize(&pk, &blind_sig, &secret, &note)?;
     Ok(profile::WalletNote {
@@ -1522,6 +1624,255 @@ async fn notes_sync(app: &AppHandle) -> Result<Value, String> {
         Ok(p) => p.unwrap_or(Value::Null),
         Err(e) => {
             log::warn!("[notes] redeeming did not go through: {e}");
+            Value::Null
+        }
+    };
+    if plan.is_null() {
+        if let Ok(true) = reclaim_plan(app, &balance).await {
+            plan = call(app, "balance", json!({})).await.map(|b| ui_plan(&b["plan"])).unwrap_or(Value::Null);
+        }
+    }
+    Ok(json!({ "sent": minted, "plan": plan, "trouble": trouble, "outcomes": outcomes }))
+}
+
+// ---- card plans as notes --------------------------------------------------------------
+//
+// A card plan pays for notes, as an App Store plan does, and never for the account
+// (`cards` in the enclave; docs/blind-tokens.md, "Card plans"). The checkout is opened
+// under the TAG of a claim derived from the phrase, and the claim itself later shows the
+// enclave which subscription is ours — on a route of the payment's own (`CARD_ROUTE`), in
+// a throwaway envelope. Only the redemption goes over the account's route, as for Apple.
+//
+// The k-th claim of the phrase pays for the k-th subscription, and a checkout that was
+// never paid leaves its claim to the next one: the claims in use have no gaps, so a phone
+// restored from the phrase finds them all by asking for k = 0, 1, … until one has none.
+
+/// The payment's own route: one mixnet client for the checkout, its polling, the claim
+/// and the minting, kept while a checkout is open and dropped after.
+static CARD_ROUTE: tokio::sync::Mutex<Option<Connection>> = tokio::sync::Mutex::const_new(None);
+
+/// One card operation on the payment's route, in a throwaway envelope. Refusals come back
+/// as `call` gives them ("final: …" when they are for good).
+async fn card_call(app: &AppHandle, op: &str, body: Value) -> Result<Value, String> {
+    let mut g = CARD_ROUTE.lock().await;
+    if g.is_none() {
+        *g = Some(palace_connection(app)?);
+    }
+    let conn = g.as_mut().ok_or("no route for the card")?;
+    if op.starts_with("note.") {
+        palace::LAST_SPEND_MS.store(palace::now_ms(), std::sync::atomic::Ordering::Relaxed);
+    }
+    let throwaway = account::create_account();
+    let a = match conn.call(&throwaway, op, &body).await {
+        Ok(a) => a,
+        Err(e) => {
+            if is_route_error(&e) {
+                *g = None;
+            }
+            return Err(e);
+        }
+    };
+    if a["kind"] == "error" {
+        let msg = a["error"].as_str().unwrap_or("the enclave refused");
+        return Err(if a["final"] == true { format!("final: {msg}") } else { msg.to_string() });
+    }
+    Ok(a)
+}
+
+async fn card_route_close() {
+    *CARD_ROUTE.lock().await = None;
+}
+
+fn card_claim_hex(account: &Account, k: u16) -> String {
+    hex::encode(core_notes::card_claim(&account.note_seed(), k))
+}
+
+/// The profile, its cards this account's: another phrase on this device starts over.
+fn card_profile(app: &AppHandle) -> Result<(PathBuf, profile::Profile, Account), String> {
+    let dir = data_dir(app)?;
+    let account = current_account(app)?;
+    let mut p = profile::load(&dir);
+    if p.cards_of != account.account_id {
+        p.cards.clear();
+        p.pending_card = None;
+        p.cards_scanned = false;
+        p.cards_of = account.account_id.clone();
+        profile::save(&dir, &p)?;
+    }
+    Ok((dir, p, account))
+}
+
+/// The claim the next subscription is bought with.
+fn next_claim(p: &profile::Profile) -> u16 {
+    p.cards.iter().map(|c| c.k + 1).max().unwrap_or(0)
+}
+
+/// Ask Stripe for the claims after the last one known, until one has nothing: a restored
+/// phone finds its subscriptions, and so does a checkout paid after "Start over". Only
+/// when the cards are not known — a first start, another phrase, a checkout given up —
+/// never as a habit of every launch.
+async fn card_discover(app: &AppHandle) -> Result<(), String> {
+    let (dir, p, account) = card_profile(app)?;
+    if p.cards_scanned {
+        return Ok(());
+    }
+    let mut found: Vec<profile::CardSub> = Vec::new();
+    let mut k = next_claim(&p);
+    while k < core_notes::CARD_CLAIMS {
+        let r = card_call(app, "card.find", json!({ "claim": card_claim_hex(&account, k) })).await?;
+        let subs: Vec<String> = r["subscriptions"].as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        if subs.is_empty() {
+            break;
+        }
+        found.extend(subs.into_iter().map(|sub| profile::CardSub { k, sub, ..Default::default() }));
+        k += 1;
+    }
+    let mut p = profile::load(&dir);
+    for c in found {
+        if !p.cards.iter().any(|x| x.sub == c.sub) {
+            log::info!("[cards] found a subscription under claim {}", c.k);
+            p.cards.push(c);
+        }
+    }
+    p.cards_scanned = true;
+    profile::save(&dir, &p)
+}
+
+/// A card's period as a payment to mint from.
+fn card_as_paid(account: &Account, card: &profile::CardSub) -> Paid {
+    Paid {
+        rail: format!("stripe:{}", card.sub),
+        tier: card.tier,
+        yearly: card.yearly,
+        start_ms: card.start_ms,
+        until_ms: card.until_ms,
+        proof: json!({ "kind": "stripe", "subscription": card.sub, "claim": card_claim_hex(account, card.k) }),
+    }
+}
+
+/// The open months a paid period covers that this device holds no note for.
+fn card_missing(p: &profile::Profile, paid: &Paid, now: u64) -> Vec<u16> {
+    let (from, to) = core_notes::window(now);
+    if paid.until_ms <= now {
+        return Vec::new();
+    }
+    core_notes::epochs_covered(paid.start_ms, paid.until_ms, paid.yearly)
+        .into_iter()
+        .filter(|e| *e >= from && *e <= to)
+        .filter(|e| !p.notes.iter().chain(p.spent.iter()).any(|n| n.rail == paid.rail && n.epoch == *e))
+        .filter(|e| !p.notes_done.contains(&format!("!{}:{}:{}", paid.rail, e, paid.until_ms)))
+        .collect()
+}
+
+/// What a card subscription last paid for, as the enclave reads it off Stripe — asked
+/// only when the period kept on the device has nothing more to give (it ended, or was
+/// never read). Kept in the profile. None: not paid yet.
+async fn card_paid(app: &AppHandle, dir: &Path, account: &Account, card: &profile::CardSub, now: u64) -> Result<Option<Paid>, String> {
+    let kept = card_as_paid(account, card);
+    if card.until_ms > now && card_missing(&profile::load(dir), &kept, now).is_empty() {
+        return Ok(Some(kept));
+    }
+    let claim = card_claim_hex(account, card.k);
+    let r = card_call(app, "card.state", json!({ "subscription": card.sub, "claim": claim })).await?;
+    if r["kind"] != "card.state" {
+        return Ok(None);
+    }
+    let fresh = profile::CardSub {
+        k: card.k,
+        sub: card.sub.clone(),
+        tier: r["tier"].as_u64().unwrap_or(0) as u8,
+        yearly: r["yearly"].as_bool().unwrap_or(false),
+        start_ms: r["startMs"].as_u64().unwrap_or(0),
+        until_ms: r["untilMs"].as_u64().unwrap_or(0),
+        ended: r["renews"] == false && r["untilMs"].as_u64().unwrap_or(0) <= now,
+    };
+    let mut p = profile::load(dir);
+    if let Some(c) = p.cards.iter_mut().find(|c| c.sub == card.sub) {
+        *c = fresh.clone();
+    }
+    profile::save(dir, &p)?;
+    Ok(Some(card_as_paid(account, &fresh)))
+}
+
+/// Everything this phrase's card subscriptions paid for, as notes: minted once per month,
+/// redeemed by the same rule as the App Store's (`notes_sync`). Behind a paid checkout,
+/// every launch, and the renewals in between.
+async fn card_sync(app: &AppHandle) -> Result<Value, String> {
+    if let Err(e) = card_discover(app).await {
+        log::warn!("[cards] looking for this phrase's subscriptions: {e}");
+    }
+    let (dir, p, account) = card_profile(app)?;
+    if p.cards.is_empty() {
+        card_route_close().await;
+        return Ok(json!({ "sent": 0, "plan": Value::Null, "trouble": Value::Null }));
+    }
+    let seed = account.note_seed();
+    let now = tokumai_proto::now_ms();
+    let balance = call(app, "balance", json!({})).await.unwrap_or(Value::Null);
+    let room = has_room(&balance);
+    let period_end = balance["plan"]["periodEnd"].as_u64().unwrap_or(0);
+    let mut minted = 0u32;
+    let mut trouble: Option<String> = None;
+    let mut outcomes: Vec<Value> = Vec::new();
+    let mut renews = 0u64;
+    for card in p.cards.iter().filter(|c| !c.ended) {
+        let paid = match card_paid(app, &dir, &account, card, now).await {
+            Ok(Some(paid)) => paid,
+            Ok(None) => continue,
+            Err(e) => {
+                log::warn!("[cards] {}: {e}", card.sub);
+                trouble = Some(e);
+                continue;
+            }
+        };
+        if paid.until_ms <= now {
+            continue;
+        }
+        renews = renews.max(next_reset(&paid, now).unwrap_or(0));
+        for epoch in card_missing(&profile::load(&dir), &paid, now) {
+            let key = format!("{}:{}", paid.rail, epoch);
+            let refused = format!("!{key}:{}", paid.until_ms);
+            let redeem_after = if room {
+                let span = core_notes::GRACE_MS.min(period_end.saturating_sub(now));
+                now + jitter_ms(&seed, epoch, span)
+            } else {
+                now
+            };
+            match mint_note(app, &paid, epoch, redeem_after).await {
+                Ok(note) => {
+                    log::info!("[cards] {key}: minted");
+                    outcomes.push(json!({ "rail": paid.rail, "epoch": epoch, "result": "minted" }));
+                    let mut p = profile::load(&dir);
+                    p.notes.push(note);
+                    profile::save(&dir, &p)?;
+                    minted += 1;
+                }
+                Err(e) => {
+                    log::warn!("[cards] {key}: {e}");
+                    outcomes.push(json!({ "rail": paid.rail, "epoch": epoch, "result": "error", "error": e }));
+                    if e.starts_with("final: ") {
+                        let mut p = profile::load(&dir);
+                        p.notes_done.push(refused);
+                        profile::save(&dir, &p)?;
+                    }
+                    trouble = Some(e);
+                }
+            }
+        }
+    }
+    card_route_close().await;
+    {
+        let mut p = profile::load(&dir);
+        if p.plan_renews_ms != renews {
+            p.plan_renews_ms = renews;
+            profile::save(&dir, &p)?;
+        }
+        remember_renewal(&p);
+    }
+    let mut plan = match redeem_due(app, !room).await {
+        Ok(p) => p.unwrap_or(Value::Null),
+        Err(e) => {
+            log::warn!("[cards] redeeming did not go through: {e}");
             Value::Null
         }
     };
@@ -2450,6 +2801,38 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The k-th subscription is bought under claim k, ended ones included, so the claims
+    /// in use have no gaps and a restore that stops at the first empty one finds them all.
+    #[test]
+    fn the_next_card_claim_follows_the_last_one_used() {
+        let mut p = profile::Profile::default();
+        assert_eq!(next_claim(&p), 0);
+        p.cards.push(profile::CardSub { k: 0, sub: "sub_a".into(), ended: true, ..Default::default() });
+        p.cards.push(profile::CardSub { k: 1, sub: "sub_b".into(), ..Default::default() });
+        assert_eq!(next_claim(&p), 2);
+    }
+
+    /// A card's months are asked for only when one is missing: held as a note, spent, or
+    /// refused for good, it is not; a period that is over has none.
+    #[test]
+    fn a_card_month_is_missing_only_when_nothing_on_the_device_covers_it() {
+        use tokumai_core::subscription::ms_from_civil;
+        let account = account::create_account();
+        let card = profile::CardSub { k: 0, sub: "sub_a".into(), tier: 1, yearly: false, start_ms: ms_from_civil(2026, 12, 3), until_ms: ms_from_civil(2027, 1, 3), ended: false };
+        let paid = card_as_paid(&account, &card);
+        assert_eq!(paid.proof["claim"], card_claim_hex(&account, 0));
+        let now = ms_from_civil(2026, 12, 7);
+        let jan = core_notes::epoch_of_ms(ms_from_civil(2027, 1, 3));
+        let mut p = profile::Profile::default();
+        assert_eq!(card_missing(&p, &paid, now), vec![jan]);
+        p.spent.push(profile::WalletNote { rail: "stripe:sub_a".into(), epoch: jan, ..Default::default() });
+        assert!(card_missing(&p, &paid, now).is_empty());
+        let mut p = profile::Profile::default();
+        p.notes_done.push(format!("!stripe:sub_a:{jan}:{}", card.until_ms));
+        assert!(card_missing(&p, &paid, now).is_empty());
+        assert!(card_missing(&profile::Profile::default(), &paid, ms_from_civil(2027, 1, 4)).is_empty());
+    }
 
     #[test]
     fn only_plain_links_and_a_narrow_mailto_are_opened() {

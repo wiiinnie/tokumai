@@ -28,6 +28,18 @@ fn final_error(msg: &str) -> Value {
     json!({ "kind": "error", "error": msg, "final": true })
 }
 
+/// Both confirmations, and which text they were given to (audit M8): without them the
+/// right of withdrawal does not lapse, and no order may be placed. The version, if given.
+pub(crate) fn consent_given(b: &Value) -> Option<&'static str> {
+    let c = b.get("consent")?;
+    let version = c.get("version").and_then(|v| v.as_str()).unwrap_or("");
+    let both = c.get("immediateStart").and_then(|v| v.as_bool()) == Some(true) && c.get("waiverAck").and_then(|v| v.as_bool()) == Some(true);
+    if !both {
+        return None;
+    }
+    CONSENT_VERSIONS.iter().find(|v| **v == version).copied()
+}
+
 fn body_of(body: &str) -> Value {
     serde_json::from_str(body).unwrap_or(Value::Null)
 }
@@ -76,21 +88,14 @@ impl Enclave {
         if tier >= TIERS.len() {
             return error("no such plan");
         }
-        // Both confirmations, and which text they were given to (audit M8): without them the
-        // right of withdrawal does not lapse, and no order may be placed.
-        let c = b.get("consent").cloned().unwrap_or(Value::Null);
-        let version = c.get("version").and_then(|v| v.as_str()).unwrap_or("");
-        let both = c.get("immediateStart").and_then(|v| v.as_bool()) == Some(true) && c.get("waiverAck").and_then(|v| v.as_bool()) == Some(true);
-        if !both || !CONSENT_VERSIONS.contains(&version) {
-            return error("both confirmations are needed before a plan can be ordered");
-        }
+        let Some(version) = consent_given(&b) else { return error("both confirmations are needed before a plan can be ordered") };
         match self.ledger.lock().map_err(|_| "ledger unavailable".to_string()).and_then(|l| plans::has_paid_plan(&l, account, now)) {
             Ok(true) => return error(plans::PLAN_ALREADY),
             Ok(false) => {}
             Err(e) => return error(&e),
         }
         let reference = format!("plan{}", hex::encode(rand::random::<[u8; 12]>()));
-        match stripe.create_subscription(tier, yearly, &reference, &self.order_tag(account), version).await {
+        match stripe.create_subscription(tier, yearly, &reference, &self.order_tag(account), version, false).await {
             Ok((session, checkout, expires)) => json!({ "kind": "plan.open", "session": session, "checkout": checkout, "expiresAt": expires }),
             Err(e) => error(&e),
         }

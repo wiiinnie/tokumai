@@ -48,6 +48,42 @@ pub struct Profile {
     /// app presents it again when the plan is gone (`reclaim_plan` in lib.rs): the
     /// enclave honours an unspent note once and answers a spent one with "again".
     pub spent: Vec<WalletNote>,
+    /// Card subscriptions this phrase bought as notes, by the claim each was bought with
+    /// (`cards` in lib.rs). Not secrets: the claim is derived from the phrase again.
+    pub cards: Vec<CardSub>,
+    /// The account (`account_id`) the cards above belong to: another phrase on this
+    /// device starts over with none.
+    pub cards_of: String,
+    /// Whether Stripe was asked for this phrase's claims since the cards were last
+    /// unknown (a first start, a restore, a checkout given up).
+    pub cards_scanned: bool,
+    /// A card checkout opened under a claim and not yet seen paid.
+    pub pending_card: Option<PendingCard>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CardSub {
+    /// Which claim of the phrase it was bought with.
+    pub k: u16,
+    /// Stripe's subscription id.
+    pub sub: String,
+    /// The period last seen paid, kept so a launch can tell without asking anyone whether
+    /// a month is missing (0: not read yet). Asking at every start would put the card's
+    /// route beside the account's at every start, for whoever watches the timing.
+    pub tier: u8,
+    pub yearly: bool,
+    pub start_ms: u64,
+    pub until_ms: u64,
+    /// Cancelled and over: never asked about again (it still holds its claim).
+    pub ended: bool,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PendingCard {
+    pub session: String,
+    pub k: u16,
 }
 
 /// One paid month, signed blind by the enclave, waiting to be redeemed.

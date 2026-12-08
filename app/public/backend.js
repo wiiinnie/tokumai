@@ -87,6 +87,9 @@ export const Backend = {
   // Rust emits mixnet-phase {step, detail} during every connect:
   // directory · keys · gateway · cover · ready · failed.
   onMixnetPhase: (cb) => listen("mixnet-phase", cb),
+  // Rust emits iap-phase {step:"paid"} when the App Store has taken the payment and the
+  // work over the mixnet (the note, the month) begins.
+  onIapPhase: (cb) => listen("iap-phase", cb),
   // Settings → Network & privacy: the speed/anonymity trade-off (Nym's defaults otherwise).
   setMixnetPerf: (coverMs, mixMs, sendMs, continuous) => invoke("set_mixnet_perf", { coverMs, mixMs, sendMs, continuous: !!continuous }),
   mixnetPing: () => invoke("mixnet_ping"),

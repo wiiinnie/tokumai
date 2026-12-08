@@ -123,20 +123,14 @@ impl Enclave {
                 let (tier, yearly) = apple::plan_for(&tx, now)?;
                 Ok(Proof { tier: tier as u8, yearly, start_ms: tx.purchased_at_ms, until_ms: tx.expires_at_ms, rail: format!("iap:{}", tx.original_transaction_id), sandbox: tx.environment == "Sandbox" })
             }
+            // A card subscription, and the claim it was bought with (`cards`): whoever
+            // holds the claim paid for it, or was given it by whoever did. The period and
+            // the tier are what Stripe last CHARGED, never what the subscription is set to.
             "stripe" => {
-                let Some(stripe) = &self.stripe else { return Err("plans are not sold by card here".into()) };
                 let sub = proof.get("subscription").and_then(|s| s.as_str()).unwrap_or("").trim().to_string();
-                if sub.is_empty() {
-                    return Err("no subscription named".into());
-                }
-                let st = stripe.subscription(&sub).await?;
-                if !st.paid {
-                    return Err("this subscription is not paid".into());
-                }
-                if st.back != crate::stripe::MoneyBack::None {
-                    return Err("this subscription was refunded and has ended".into());
-                }
-                Ok(Proof { tier: st.tier as u8, yearly: st.yearly, start_ms: st.start_ms, until_ms: st.end_ms, rail: format!("stripe:{sub}"), sandbox: false })
+                let claim = proof.get("claim").and_then(|c| c.as_str()).unwrap_or("");
+                let paid = self.card_paid(&sub, claim).await?;
+                Ok(Proof { tier: paid.tier as u8, yearly: paid.yearly, start_ms: paid.start_ms, until_ms: paid.end_ms, rail: format!("stripe:{sub}"), sandbox: false })
             }
             _ => Err("a proof is an App Store transaction or a Stripe subscription".into()),
         }
@@ -154,9 +148,17 @@ impl Enclave {
         let b = body_of(body);
         let Some(blinded) = b64(&b, "blinded") else { return error("no blinded note") };
         let Some(epoch) = b.get("epoch").and_then(|e| e.as_u64()).and_then(|e| u16::try_from(e).ok()) else { return error("no month named") };
-        let proof = match self.proof_of(b.get("proof").unwrap_or(&Value::Null), now).await {
+        let proof_v = b.get("proof").unwrap_or(&Value::Null);
+        let proof = match self.proof_of(proof_v, now).await {
             Ok(p) => p,
-            Err(e) => return json!({ "kind": "error", "error": e, "final": true }),
+            // An App Store proof is checked offline: whatever is wrong with it stays wrong.
+            // A card proof is asked of Stripe, which may be unreachable or a payment not
+            // through yet; only what it says "final: " about is final.
+            Err(e) => match e.strip_prefix("final: ") {
+                Some(m) => return json!({ "kind": "error", "error": m, "final": true }),
+                None if proof_v.get("kind").and_then(|k| k.as_str()) == Some("stripe") => return error(&e),
+                None => return json!({ "kind": "error", "error": e, "final": true }),
+            },
         };
         if !epochs_of(&proof).contains(&epoch) {
             return json!({ "kind": "error", "error": "this payment does not cover that month", "final": true });

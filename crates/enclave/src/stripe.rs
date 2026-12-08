@@ -105,6 +105,60 @@ pub fn money_back(list: &Value, period_start_ms: u64) -> MoneyBack {
     }
 }
 
+/// A card subscription as `Stripe::card` reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    /// The tag of the claim it was bought with; empty for a plan bound to an account.
+    pub claim_tag: String,
+    /// What its latest paid invoice paid for; None before the first payment.
+    pub paid: Option<PaidPeriod>,
+    pub back: MoneyBack,
+    /// Whether it will be charged again at the end of the period.
+    pub renews: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PaidPeriod {
+    pub tier: usize,
+    pub yearly: bool,
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
+/// The period the newest paid invoice of a subscription paid for, from `GET /v1/invoices`.
+/// Only a whole period counts — a purchase or a renewal — never a proration, which pays
+/// for part of one. The price is read from the line under both API versions: `price.id`
+/// before 2025-03, `pricing.price_details.price` since.
+pub fn paid_period_of(list: &Value, tier_of: impl Fn(&str) -> Option<(usize, bool)>) -> Option<PaidPeriod> {
+    let invoices = list.get("data").and_then(|d| d.as_array())?;
+    for inv in invoices {
+        if inv.get("status").and_then(|s| s.as_str()) != Some("paid") {
+            continue;
+        }
+        if !matches!(inv.get("billing_reason").and_then(|r| r.as_str()), Some("subscription_create" | "subscription_cycle")) {
+            continue;
+        }
+        let lines = inv.pointer("/lines/data").and_then(|d| d.as_array()).map(Vec::as_slice).unwrap_or(&[]);
+        for line in lines {
+            if line.get("proration").and_then(|p| p.as_bool()) == Some(true) {
+                continue;
+            }
+            let price = line
+                .pointer("/price/id")
+                .and_then(|p| p.as_str())
+                .or_else(|| line.pointer("/pricing/price_details/price").and_then(|p| p.as_str()))
+                .unwrap_or("");
+            let Some((tier, yearly)) = tier_of(price) else { continue };
+            let start_ms = line.pointer("/period/start").and_then(|t| t.as_u64()).unwrap_or(0) * 1000;
+            let end_ms = line.pointer("/period/end").and_then(|t| t.as_u64()).unwrap_or(0) * 1000;
+            if start_ms > 0 && end_ms > start_ms {
+                return Some(PaidPeriod { tier, yearly, start_ms, end_ms });
+            }
+        }
+    }
+    None
+}
+
 fn period_ms(v: &Value, field: &str) -> u64 {
     v.pointer(&format!("/items/data/0/{field}"))
         .and_then(|e| e.as_u64())
@@ -160,11 +214,14 @@ impl Stripe {
     /// `reference` is this checkout's own name (the idempotency key, so a retry opens no
     /// second one); `tag` is the account's, the same on every checkout it opens, by which
     /// the account claims the session once paid (`checkout_subscription`).
-    pub async fn create_subscription(&self, tier: usize, yearly: bool, reference: &str, tag: &str, consent: &str) -> Result<(String, String, u64), String> {
+    ///
+    /// `claim`: the tag is a card claim's (`card.open`), not an account's, and is written
+    /// onto the subscription too, where a restored phone finds it (`find_by_claim`).
+    pub async fn create_subscription(&self, tier: usize, yearly: bool, reference: &str, tag: &str, consent: &str, claim: bool) -> Result<(String, String, u64), String> {
         let price = self.price_for(tier, yearly).ok_or("this plan is not sold by card")?.to_string();
         let expires = crate::now_ms() / 1000 + CHECKOUT_MINUTES * 60;
         let expires_s = expires.to_string();
-        let form: Vec<(&str, &str)> = vec![
+        let mut form: Vec<(&str, &str)> = vec![
             ("mode", "subscription"),
             ("line_items[0][price]", &price),
             ("line_items[0][quantity]", "1"),
@@ -178,6 +235,9 @@ impl Stripe {
             ("expires_at", &expires_s),
             ("success_url", &self.redirect_url),
         ];
+        if claim {
+            form.push(("subscription_data[metadata][claim]", tag));
+        }
         let v = self.call(crate::http::client().post(format!("{API}/checkout/sessions")).header("Idempotency-Key", reference).form(&form)).await?;
         let id = v.get("id").and_then(|i| i.as_str()).filter(|i| safe_id(i, "cs_")).ok_or("no checkout session came back")?;
         let url = v.get("url").and_then(|u| u.as_str()).filter(|u| is_stripe_url(u)).ok_or("no checkout link came back")?;
@@ -221,6 +281,46 @@ impl Stripe {
         };
         let paid = matches!(v.get("status").and_then(|s| s.as_str()), Some("active" | "trialing"));
         Ok(SubState { tier, yearly, paid, start_ms, end_ms: period_ms(&v, "current_period_end"), back })
+    }
+
+    /// A subscription bought with a card claim, as the notes need it: the claim's tag it
+    /// carries, and the period its latest paid invoice paid for — at the tier THAT invoice
+    /// charged, not the tier the subscription is set to now, which a change waiting for
+    /// the next period has already moved.
+    pub async fn card(&self, sub_id: &str) -> Result<Card, String> {
+        if !safe_id(sub_id, "sub_") {
+            return Err("not a subscription id".into());
+        }
+        let v = self.call(crate::http::client().get(format!("{API}/subscriptions/{sub_id}"))).await?;
+        let claim_tag = v.pointer("/metadata/claim").and_then(|c| c.as_str()).unwrap_or("").to_string();
+        let renews = v.get("status").and_then(|s| s.as_str()) == Some("active") && v.get("cancel_at_period_end").and_then(|c| c.as_bool()) != Some(true);
+        let invoices = self
+            .call(crate::http::client().get(format!("{API}/invoices")).query(&[("subscription", sub_id), ("status", "paid"), ("limit", "6")]))
+            .await?;
+        let paid = paid_period_of(&invoices, |p| self.tier_of_price(p));
+        let back = match (&paid, v.get("customer").and_then(|c| c.as_str()).filter(|c| safe_id(c, "cus_"))) {
+            (Some(pp), Some(cus)) => match self.call(crate::http::client().get(format!("{API}/charges")).query(&[("customer", cus), ("limit", "10")])).await {
+                Ok(list) => money_back(&list, pp.start_ms),
+                // Not known is not "nothing went back": a note is final, so it waits.
+                Err(e) => return Err(e.into()),
+            },
+            _ => MoneyBack::None,
+        };
+        Ok(Card { claim_tag, paid, back, renews })
+    }
+
+    /// The subscriptions that carry a claim's tag. Stripe's search lags a minute or so
+    /// behind a new subscription; a checkout just paid is found through its session.
+    pub async fn find_by_claim(&self, tag: &str) -> Result<Vec<String>, String> {
+        if tag.len() != 64 || !tag.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("not a claim".into());
+        }
+        let query = format!("metadata['claim']:'{tag}'");
+        let v = self.call(crate::http::client().get(format!("{API}/subscriptions/search")).query(&[("query", query.as_str()), ("limit", "10")])).await?;
+        Ok(v.get("data")
+            .and_then(|d| d.as_array())
+            .map(|a| a.iter().filter_map(|s| s.get("id").and_then(|i| i.as_str())).filter(|i| safe_id(i, "sub_")).map(str::to_string).collect())
+            .unwrap_or_default())
     }
 
     /// Change a running subscription to another tier of the same interval. An upgrade is
@@ -319,6 +419,39 @@ mod tests {
         assert!(!is_stripe_url("https://checkout.stripe.com.evil.example/"));
         assert!(!is_stripe_url("http://checkout.stripe.com/"));
         assert!(!is_stripe_url("https://evil.example/?checkout.stripe.com"));
+    }
+
+    #[test]
+    fn the_paid_period_is_the_newest_whole_period_at_the_tier_it_was_charged() {
+        let tier_of = |p: &str| match p {
+            "price_0" => Some((0, false)),
+            "price_2" => Some((2, false)),
+            _ => None,
+        };
+        // Newest first, as Stripe lists them: a renewal at tier 0 (the old API's line),
+        // and before it the purchase (the new API's line).
+        let list = json!({ "data": [
+            { "status": "paid", "billing_reason": "subscription_cycle",
+              "lines": { "data": [{ "price": { "id": "price_0" }, "period": { "start": 2000, "end": 3000 } }] } },
+            { "status": "paid", "billing_reason": "subscription_create",
+              "lines": { "data": [{ "pricing": { "price_details": { "price": "price_0" } }, "period": { "start": 1000, "end": 2000 } }] } },
+        ]});
+        assert_eq!(paid_period_of(&list, tier_of), Some(PaidPeriod { tier: 0, yearly: false, start_ms: 2_000_000, end_ms: 3_000_000 }));
+        // A proration on top — an upgrade paid for part of a period — is not a period.
+        let prorated = json!({ "data": [
+            { "status": "paid", "billing_reason": "subscription_update",
+              "lines": { "data": [{ "price": { "id": "price_2" }, "period": { "start": 2500, "end": 3000 } }] } },
+            { "status": "paid", "billing_reason": "subscription_cycle",
+              "lines": { "data": [
+                  { "price": { "id": "price_2" }, "proration": true, "period": { "start": 2500, "end": 3000 } },
+                  { "price": { "id": "price_0" }, "period": { "start": 2000, "end": 3000 } }] } },
+        ]});
+        assert_eq!(paid_period_of(&prorated, tier_of).map(|p| p.tier), Some(0));
+        // Nothing paid, or a price not ours: nothing.
+        assert_eq!(paid_period_of(&json!({ "data": [{ "status": "open", "billing_reason": "subscription_create" }] }), tier_of), None);
+        let foreign = json!({ "data": [{ "status": "paid", "billing_reason": "subscription_create",
+            "lines": { "data": [{ "price": { "id": "price_x" }, "period": { "start": 1, "end": 2 } }] } }] });
+        assert_eq!(paid_period_of(&foreign, tier_of), None);
     }
 
     #[test]

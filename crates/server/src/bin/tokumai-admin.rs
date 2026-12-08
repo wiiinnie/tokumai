@@ -381,12 +381,17 @@ echo "mem=$(free -m | awk 'NR==2{print $3"/"$2" MiB"}')"
 echo "---"
 grep -E "^egress [a-z0-9.-]+: |^egress: nothing|pulse thread|witness|book:|serving on|enclave-run" egress.log | tail -n 14
 "#;
-    let ssh = run(
-        "ssh",
-        &["-i", key.to_str().unwrap_or(""), "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR", &format!("ec2-user@{ip}"), script],
-        30,
-    )
-    .await;
+    let args = ["-i", key.to_str().unwrap_or(""), "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR", &format!("ec2-user@{ip}"), script];
+    let mut ssh = run("ssh", &args, 30).await;
+    // The host lets SSH in only from the operator's last address. A timeout means this
+    // machine has another one now (another network, a phone's hotspot): move the rule
+    // here, as probe.sh does before every command, and try once more.
+    if matches!(&ssh, Err(e) if e.contains("timed out") || e.contains("took longer")) {
+        match allow_ssh_from_here().await {
+            Ok(()) => ssh = run("ssh", &args, 30).await,
+            Err(e) => ssh = Err(format!("SSH timed out, and the rule could not follow this address: {e}")),
+        }
+    }
     match ssh {
         Ok(text) => {
             let (kv, log) = text.split_once("\n---\n").unwrap_or((text.as_str(), ""));
@@ -402,6 +407,36 @@ grep -E "^egress [a-z0-9.-]+: |^egress: nothing|pulse thread|witness|book:|servi
         }
         Err(e) => json!({ "ip": ip, "error": e }),
     }
+}
+
+/// The security group's SSH rule, moved to this machine's public address: the old
+/// addresses leave it, so port 22 is open to one address at a time.
+async fn allow_ssh_from_here() -> Result<(), String> {
+    let mut args = vec!["ec2", "describe-security-groups", "--filters", "Name=group-name,Values=tokumai-probe", "--query", "SecurityGroups[0].GroupId"];
+    args.extend_from_slice(AWS);
+    let sg = run("aws", &args, 20).await?.trim().to_string();
+    if sg.is_empty() || sg == "None" {
+        return Err("no security group tokumai-probe".into());
+    }
+    let me = run("curl", &["-s", "--max-time", "10", "https://checkip.amazonaws.com"], 15).await?.trim().to_string();
+    if me.parse::<std::net::Ipv4Addr>().is_err() {
+        return Err(format!("no public address from checkip ({me:?})"));
+    }
+    let cidr = format!("{me}/32");
+    let mut args = vec!["ec2", "describe-security-groups", "--group-ids", &sg, "--query", "SecurityGroups[0].IpPermissions[?ToPort==`22`].IpRanges[].CidrIp"];
+    args.extend_from_slice(AWS);
+    let old = run("aws", &args, 20).await?;
+    for o in old.split_whitespace().filter(|o| *o != cidr) {
+        let mut args = vec!["ec2", "revoke-security-group-ingress", "--group-id", &sg, "--protocol", "tcp", "--port", "22", "--cidr", o];
+        args.extend_from_slice(AWS);
+        let _ = run("aws", &args, 20).await;
+    }
+    if !old.split_whitespace().any(|o| o == cidr) {
+        let mut args = vec!["ec2", "authorize-security-group-ingress", "--group-id", &sg, "--protocol", "tcp", "--port", "22", "--cidr", &cidr];
+        args.extend_from_slice(AWS);
+        run("aws", &args, 20).await?;
+    }
+    Ok(())
 }
 
 async fn alarm_json() -> Value {

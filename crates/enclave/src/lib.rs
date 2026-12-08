@@ -17,6 +17,7 @@
 
 pub mod admin;
 pub mod apple;
+pub mod cards;
 pub mod catalog;
 pub mod cover;
 pub mod doors;

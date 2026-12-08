@@ -336,6 +336,34 @@ pub fn blinded_fingerprint(blinded: &[u8]) -> String {
     hex::encode(&crate::account::sha256(&[b"tokumai/notes/blinded", blinded])[..16])
 }
 
+// ---- card claims -------------------------------------------------------------------------
+//
+// A card checkout is not opened by the account: what lets the person claim what they paid
+// for is a secret of its own, the k-th claim of the phrase. Stripe keeps only its TAG (a
+// hash), on the checkout and on the subscription; the app shows the secret to the enclave
+// when it asks for the subscription or for a note, under a throwaway key. Neither Stripe
+// nor the book can get from the tag to the account, and a phone restored from the phrase
+// finds its subscriptions again by asking for the tags of k = 0, 1, … (docs/blind-tokens.md).
+
+/// How many card subscriptions one phrase can find again after a restore.
+pub const CARD_CLAIMS: u16 = 64;
+
+/// The k-th card claim of an account's note seed.
+pub fn card_claim(seed: &[u8; 32], k: u16) -> [u8; 32] {
+    derive(seed, "card-claim", k)
+}
+
+/// What Stripe keeps of a claim: 32 bytes of hash, hex.
+pub fn claim_tag(claim: &[u8; 32]) -> String {
+    hex::encode(crate::account::sha256(&[b"tokumai/card-claim/v1", claim]))
+}
+
+/// A claim as it travels (hex), back to its bytes.
+pub fn claim_from_hex(s: &str) -> Option<[u8; 32]> {
+    let v = hex::decode(s.trim()).ok()?;
+    v.try_into().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,5 +450,24 @@ mod tests {
         let c = public_to_spki(&keypair_for(&[8u8; 32], 9).unwrap().pk).unwrap();
         assert_eq!(a, b);
         assert_ne!(a, c);
+    }
+
+    /// A claim is the phrase's own and the same on every phone; its tag is not the claim,
+    /// differs from claim to claim, and the claim travels as hex and comes back whole.
+    #[test]
+    fn card_claims_are_the_phrases_own_and_their_tags_say_nothing_else() {
+        let seed = [3u8; 32];
+        let c0 = card_claim(&seed, 0);
+        assert_eq!(c0, card_claim(&seed, 0));
+        assert_ne!(c0, card_claim(&seed, 1));
+        assert_ne!(c0, card_claim(&[4u8; 32], 0));
+        assert_ne!(card_claim(&seed, 0), derive(&seed, "jitter", 0), "a label of its own");
+        let tag = claim_tag(&c0);
+        assert_eq!(tag.len(), 64);
+        assert_ne!(tag, hex::encode(c0));
+        assert_ne!(tag, claim_tag(&card_claim(&seed, 1)));
+        assert_eq!(claim_from_hex(&hex::encode(c0)), Some(c0));
+        assert_eq!(claim_from_hex("abcd"), None);
+        assert_eq!(claim_from_hex("zz"), None);
     }
 }

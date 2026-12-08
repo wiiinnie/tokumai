@@ -386,11 +386,13 @@
   .wrap{max-width:720px;margin:0 auto;padding:0 24px}
   .thread.threadEmpty{display:flex;align-items:center;justify-content:center}
   .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:0 40px}
-  .empty .logo{display:flex;flex-direction:column;align-items:center;gap:2px}
+  /* The mark fills only the middle of its square (y 28–73 of 100): without the pull-up a
+     quarter of the graphic's height stands empty between it and the word. */
+  .empty .logo{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:-24px}
   .empty .lmark{width:96px;height:96px;filter:drop-shadow(0 8px 22px rgba(122,95,255,.18))}
   .blogo .bl{fill:var(--bone)}
   .blogo .ba{fill:var(--mix)}
-  .empty .mark{font-family:var(--display);font-weight:600;font-size:44px;letter-spacing:.005em}
+  .empty .mark{font-family:var(--display);font-weight:600;font-size:44px;letter-spacing:.005em;line-height:1.05}
   .empty .mark{font-weight:600}.empty .mark b{color:var(--mix);font-weight:600}
   .empty p{color:var(--muted);max-width:420px;line-height:1.55;font-size:14px;margin:0}
   /* Start screen: what the app is, then what it can do. The two tiles set the mode AND the
@@ -3063,7 +3065,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     // background — so the only way the enclave learns the plan was paid for again is by
     // being told. Once per connect, and never with `restore`: that flag moves a plan
     // between accounts and belongs to a deliberate tap, not to a launch.
-    if(mixConnected && !wasConnected && isIOSNative() && account){
+    // Off the App Store the same call turns card payments into notes (`card_sync`).
+    if(mixConnected && !wasConnected && account){
       // Anything the enclave took — a plan, or a purchase left unfinished by an earlier
       // failure — changes the balance, so the menu is refreshed for either, not only for
       // a plan (2026-09-28: a purchase credited on the launch after a failed buy showed
@@ -3449,7 +3452,8 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     if(!isTauri() || !mixOn || !everConnected) return;
     routeTitle = "";                       // normal reconnects own the default title
     if(force || hiddenMs >= RESUME_LONG_PAUSE_MS){ setMixState("reconnecting", auto ? "Retrying the route automatically — new session identity, about 10 s." : force ? "Rebuilding the route on request — new session identity, about 10 s." : pauseWhy(hiddenMs)); }
-    else setMixState("checking");
+    // Said only if the ping fails and the overlay opens after all (the phase events do that).
+    else setMixState("checking", "The old route did not answer after the pause, so a fresh one is built — about 10 s, new session identity.");
     // Either answer means there is a route again: "alive" kept the old one, "rebuilt"
     // waited for a new one. Ignoring "rebuilt" left the sheet saying "reconnecting…"
     // forever over a connection that was already back.
@@ -5159,11 +5163,20 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   // The restore form's Cancel: from a confirm sub-view → back to the form; from the form
   // itself (a full drill-in page where acctView is null) → back to the account list.
   function backFromRestore(){ if(acctView){ acctView=null; renderAccount(); } else { acctBack(); } }
+  let acctMaking = false;
   async function doAccountNew(confirmed){
     if(account && !confirmed){ askNew(); return; }
+    // One tap, one account. Until 2026-11-27 nothing showed until the enclave had answered
+    // for the new account (up to ten seconds), and every further tap made another one.
+    if(acctMaking) return;
+    acctMaking = true;
+    acctStatus("Creating a new account…");
     try{
       const r=await Backend.accountNew(!!confirmed);
-      await refreshState();
+      // The words first, from this device alone; what the enclave says of the new account
+      // (nothing yet) follows by itself.
+      await refreshLocal();
+      refreshState().catch(()=>{});
       acctView=null; acctPhrase=r.mnemonic;
       // The new phrase renders on the "phrase" page — leaving the view anywhere else would
       // create the account and show the words to nobody (2026-09-06).
@@ -5173,6 +5186,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       acctStatus("New account created — write these words down now, then confirm three of them.");
     }
     catch(e){ acctStatus("Could not create account: "+(e&&e.message?e.message:e), "bad"); }
+    acctMaking = false;
   }
   async function doAccountReveal(){
     try{
@@ -5198,7 +5212,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   function askDelete(){ acctView="confirmDelete"; acctPhrase=null; renderAccount(); }
   async function doAccountDelete(confirmed){
     if(!confirmed){ askDelete(); return; }
-    try{ await Backend.accountDelete(); await refreshState(); acctBack(); acctStatus("Removed from this device"); }
+    try{ await Backend.accountDelete(); await refreshLocal(); acctBack(); acctStatus("Removed from this device"); refreshState().then(()=>{ renderBal(); renderAccount(); }).catch(()=>{}); }
     catch(e){ acctStatus("Could not remove: "+(e&&e.message?e.message:e), "bad"); }
   }
   async function doMigrate(){
@@ -5416,10 +5430,22 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     const per = costs[0] || 0;
     return per > 0 ? `≈ ${Math.floor(toku / per).toLocaleString()} answers from a fast model` : "";
   }
+  // Between the App Store taking the payment and the month standing on the account: its
+  // own view, so nobody is left looking at a list of plans with a busy button. Until
+  // 2026-11-27 the button said "Raising the checkout…" for the twenty seconds after
+  // Apple's "You're all set".
+  let planPaid = false;
   function renderPlans(){
     const box = $("planBody"); if(!box) return;
+    if(planPaid){
+      box.innerHTML = `<div class="setrow" style="cursor:default"><span><b>✓ Payment received</b><small>Activating your plan over mixnet… This takes about 20 seconds.</small></span></div>
+        <p class="hint" style="margin:12px 2px 0">You can close this window. The plan and its allowance appear in the menu by themselves.</p>
+        <div class="btnrow" style="margin-top:12px"><button class="btn busy" style="width:100%" disabled>Activating…</button></div>`;
+      return;
+    }
     renderWebPlanSheet(box);
   }
+  function onIapPhase(p){ if(p && p.step === "paid" && planBusy){ planPaid = true; renderPlans(); } }
   /// The plan sheet outside the App Store: the same tiers, our own prices, and a checkout
   /// that opens on Stripe's page in the browser. Two confirmations first (§ 356 BGB) — the
   /// service starts at once, and the terms promise that no order goes out without them.
@@ -5457,7 +5483,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         <div class="ck${planC2 ? " on" : ""}" data-click="togglePlanConsent" data-args="2"><span class="box">✓</span><span class="cktx">I understand that I <b>lose my right of withdrawal</b> once the service has been provided in full, and owe a proportionate amount if I withdraw before.</span></div>
       </div>
       <div style="margin-top:12px"><button class="btn primary${planBusy ? " busy" : ""}" style="width:100%${ready ? "" : ";opacity:.5;cursor:not-allowed"}"${ready ? "" : " disabled"} data-click="subscribePlan">${
-        planBusy ? "Raising the checkout…"
+        planBusy ? (isIOSNative() ? "Waiting for the App Store…" : "Raising the checkout…")
                  : !sel ? "Pick a plan above"
                  : !(planC1 && planC2) ? "Tick both boxes to continue"
                  : `Subscribe — ${esc(String(sel.displayPrice || ""))} ${planYearly ? "a year" : "a month"}${isIOSNative() ? "" : " ↗"}`}</button></div>
@@ -5472,14 +5498,21 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   /// charged twice). Same interval only: monthly ⇄ yearly would move the billing day.
   /// An upgrade starts service at once, so it asks for the same two confirmations a
   /// subscription does; a downgrade changes nothing until the next period.
+  ///
+  /// A card plan paid by notes (rail "note") changes from its next renewal, up or down:
+  /// the month in hand is one note at one tier, and nothing is charged before then — so
+  /// no confirmations either.
   function renderWebPlanChange(box){
     planYearly = !!plan.yearly;
+    const byNote = plan.rail === "note";
     const shown = planList.filter(p => planIsYearly(p.id) === planYearly);
     const sel = shown.find(p => p.id === planSel && !isCurrentPlan(p));
-    const up = !!sel && Number(sel.tier) > Number(plan.tier);
+    const up = !!sel && Number(sel.tier) > Number(plan.tier) && !byNote;
     const ready = !!sel && !planBusy && (!up || (planC1 && planC2));
     box.innerHTML = `${allowanceHTML()}
-      <p class="hint" style="margin:0 0 12px">Your plan renews on ${esc(resetDateLabel())}. A bigger plan starts now — the rest of this month is charged and granted pro rata. A smaller one starts with the next month.</p>
+      <p class="hint" style="margin:0 0 12px">${byNote
+        ? `Your plan renews on ${esc(resetDateLabel())}. A change, bigger or smaller, starts with that renewal; until then everything stays as it is.`
+        : `Your plan renews on ${esc(resetDateLabel())}. A bigger plan starts now — the rest of this month is charged and granted pro rata. A smaller one starts with the next month.`}</p>
       ${shown.map(planTierHTML).join("")}
       ${up ? `<div class="consent" style="margin-top:12px">
         <p class="legalline">Sold under our ${planLegalLink("terms","Terms of Use")}. Please read the ${planLegalLink("terms#withdrawal","right of withdrawal")} and the ${planLegalLink("privacy","Privacy Policy")} first.</p>
@@ -5497,14 +5530,16 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
   async function changeWebPlan(){
     const sel = planList && planList.find(p => p.id === planSel);
     if(!sel || planBusy || !planActive() || isCurrentPlan(sel)) return;
-    const up = Number(sel.tier) > Number(plan.tier);
+    const up = Number(sel.tier) > Number(plan.tier) && plan.rail !== "note";
     if(up && !(planC1 && planC2)) return;
     planBusy = true; planMsg = ""; renderPlans();
     try{
       const r = await Backend.planChange(sel.tier, planIsYearly(sel.id));
       if(r && r.plan) plan = r.plan;
       planSel = null;
-      planMsg = up
+      planMsg = (r && r.fromMs)
+        ? `✓ Changed. The new plan starts on ${resetDateLabel()}; until then everything stays as it is.`
+        : up
         ? `✓ Upgraded. ${formatToku(Number(r && r.added) || 0)} TOKU for the rest of this month are on your account.`
         : `✓ Changed. The smaller plan starts on ${resetDateLabel()}; until then everything stays as it is.`;
       await refreshState(); renderBal(); renderWebPlans();
@@ -5598,14 +5633,16 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
         // Not said to be there before it is: asked for until the month shows (each beat
         // also redeems a note that is waiting), for up to a minute.
         for(let i = 0; i < 12 && !planActive(); i++){
-          planMsg = "✓ Paid. Activating your plan over mixnet…"; renderPlans();
+          planPaid = true; renderPlans();
           try{ applyBeat(await Backend.mixnetHeartbeat()); }catch(_){}
           if(!planActive()) await new Promise(ok=>setTimeout(ok, 4000));
         }
         planMsg = planActive() ? "✓ Your plan is active. This month's allowance is on your account."
           : "✓ Paid. The plan is on its way and will show here shortly — nothing more to do.";
         await refreshState(); renderBal(); renderWebPlans();
-        planBusy = false; renderPlans();
+        planBusy = false; planPaid = false; renderPlans();
+        // Said where the person is: the sheet may have been closed meanwhile.
+        if(!$("planScrim").classList.contains("open")) say(planMsg);
         offerBackup();
         setTimeout(()=>{ Backend.mixnetHeartbeat().then(applyBeat).catch(()=>{}); }, 5000);
       }
@@ -5615,7 +5652,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       // again on the next connect, and the balance must follow when that happens.
       Backend.mixnetHeartbeat().then(applyBeat).catch(()=>{});
     }
-    planBusy = false; renderPlans();
+    planBusy = false; planPaid = false; renderPlans();
   }
   /// Restore purchases — the App Store's own requirement for a subscription app, and the
   /// only way in with a plan bought under this Apple ID on another device or before a
@@ -6726,7 +6763,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
       }
       if(document.visibilityState==="visible" && isTauri() && mixOn){
         const away = hiddenAt ? Date.now()-hiddenAt : 0; hiddenAt=0;
-        if(everConnected && away > 3000) appResumed(away); else refreshRoute();
+        // The resume path checks the route itself; a beat right behind it would only
+        // stand in line for the same connection.
+        if(everConnected && away > 3000){ lastBeatAt = Date.now(); appResumed(away); } else refreshRoute();
       }
     });
     // ---- heartbeat ----
@@ -6743,6 +6782,9 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
     async function heartbeat(){
       if(!isTauri() || !mixOn || !everConnected || busy) return;
       if(document.visibilityState !== "visible") return;
+      // Back from the background and the resume path has not run yet (the timer can fire
+      // before `visibilitychange` does): the route is its to judge, not a beat's.
+      if(hiddenAt) return;
       if(Date.now() - lastBeatAt < HEARTBEAT_MS - 1000) return;
       lastBeatAt = Date.now();
       try{
@@ -6759,6 +6801,7 @@ try{if(/Windows/i.test(navigator.userAgent))document.documentElement.classList.a
 
     // Connect progress from Rust (every reconnect after the first): drives the chip + card.
     if(isTauri()){ try{ Backend.onMixnetPhase(onMixnetPhase); }catch(_){} }
+    if(isTauri()){ try{ Backend.onIapPhase(onIapPhase); }catch(_){} }
     // Drag & drop files anywhere in the chat column (alternative to the "+").
     const mainEl=$("main");
     if(mainEl){

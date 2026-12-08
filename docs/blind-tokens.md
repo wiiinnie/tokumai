@@ -18,8 +18,8 @@ restored phone makes the same blinded message and the enclave re-signs it. The b
 `note.redeem` (signed by the account); the plan row's rail becomes `note:<own name>`, which
 the renewal check skips. The app reads the App Store's signed transaction to learn the paid
 months, mints each open one once, and redeems at once when the account has nothing to chat
-on, else at a seed-derived moment inside the seven-day grace. Card plans on the web still
-take the old path until the checkout is moved onto notes.
+on, else at a seed-derived moment inside the seven-day grace. Card plans take the same path
+since 2026-12-07 (section "Card plans"); checkouts opened by earlier builds keep the old one.
 
 ## The problem it addresses
 
@@ -97,7 +97,7 @@ Body: the proof of payment and the blinded messages.
 |---|---|---|---|
 | App Store plan (monthly) | the JWS of the period's transaction | `verify_jws` (offline, no network), `plan_for`, dedup by (transaction, month) | one, epoch = the period |
 | App Store plan (yearly) | the yearly JWS, and which month is asked for | same, and that the month lies inside the paid year | one, epoch = that month |
-| Stripe plan | subscription id | `subscription()` paid for the period, dedup by (subscription, month) | one |
+| Stripe plan | subscription id and its card claim | the claim's tag is the subscription's; the period and tier of its latest paid invoice (`Stripe::card`), not refunded; dedup by (subscription, month) | one |
 
 The enclave signs the blinded message with the epoch key and answers with the signature.
 What it writes: the `payments` row keyed by (transaction, month), and **the hash of the
@@ -140,6 +140,47 @@ New periods mint. `rail_bind`, `plans`, `check_stripe` and `check_apple` stay un
 last account-bound subscription has lapsed, then go. `iap_verify` becomes `mint`, and
 `credit_prepaid` with the lots goes when the last prepaid lot has expired.
 
+## Card plans
+
+Built 2026-12-07 (`crates/enclave/src/cards.rs`, app `lib.rs` "card plans as notes").
+Before, a card checkout was opened by the signed-in account (`plan.create`), carried the
+account's `order_tag` at Stripe, and was bound to the account once paid (`plan.status`,
+`rail_bind`) — the payer → account row this design removes. Now:
+
+- **A claim instead of the account.** The k-th card subscription of a phrase is bought
+  under claim k: `card_claim(note_seed, k)`, 32 bytes. Stripe keeps only its tag
+  (`claim_tag`, a hash) as the checkout's `client_reference_id` and in the subscription's
+  metadata. Neither Stripe nor the book can get from a tag to an account.
+- **Its own route.** Opening, polling, claiming and minting go over one mixnet client of
+  the payment's own (`CARD_ROUTE`), each request in a throwaway envelope; the route is
+  dropped once the checkout is done. Only `note.redeem` goes over the account's route.
+- **The verbs.** `card.open` (tier, interval, consent, tag → checkout), `card.claim`
+  (session + claim → subscription, once paid; the session id alone is worth nothing —
+  audit M2 as before), `card.find` (claim → its subscriptions, by Stripe's search),
+  `card.state` (subscription + claim → the period last paid), `card.change`. `note.mint`
+  takes `{kind: "stripe", subscription, claim}` and refuses a subscription that carries no
+  claim, or another one. A refusal is final only where it says so; "not paid yet" and an
+  unreachable Stripe are not.
+- **What is minted** is read from the newest paid invoice of a whole period
+  (`subscription_create` / `subscription_cycle`), at the tier it charged — never from the
+  subscription's current price, which a change waiting for the next period already shows.
+- **Changes take effect at the next period**, up or down (`proration_behavior=none`). An
+  upgrade charged at once would be a note for part of a month at a second tier, and the
+  minting is one note per payment and month. Nothing is charged before the renewal, so the
+  two confirmations are not asked again.
+- **Restore.** No gaps in the claims: a checkout reuses the claim of one never paid. A
+  restored phone asks `card.find` for k = 0, 1, … until one has nothing
+  (`CARD_CLAIMS` = 64 at most); a device that knows of a subscription asks for the next
+  claim at each sync, which also finds one paid after "Start over".
+- **Renewals.** Stripe charges in the background; the app mints the new month at launch
+  (`iap_sync` → `card_sync` off iOS), with the redemption jitter of the App Store's.
+- **Cancelling** is unchanged: tokumai.com/cancel, against Stripe's records.
+
+Open: a desktop app left open past a renewal mints only at its next start (the same TODO
+as the palace's session timer); legacy card plans keep `plan.change`, `check_stripe` and
+their rail rows until they lapse; Stripe's search lags about a minute behind a new
+subscription, which only a restore in that minute would notice.
+
 ## What it mitigates, exactly
 
 | link | today | with notes |
@@ -170,9 +211,8 @@ A question is asked when the person wants it asked.
    regenerated on the new phone (the nonce and blinding factor come from the seed) and
    re-signed by the enclave against the same stored blinded hash. Apple hands the current
    transaction to any device on the same Apple ID, so this is automatic; a Stripe
-   subscriber needs their subscription id, which the operator can look up from the
-   receipt — the operator already knows who paid, and the mint request is not signed by
-   the account, so the lookup reveals nothing new.
+   subscription is found again under its card claim, which the phrase derives (section
+   "Card plans") — nobody has to look anything up.
 6. **The mint burst.** Mint reply, redeem, first question in close succession is a
    recognisable shape on the host's side if the enclave's replies are not padded. Padding
    the mint and redeem replies to fixed sizes removes the size; the timing is what

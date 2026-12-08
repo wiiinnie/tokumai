@@ -180,6 +180,50 @@ impl MixConnector {
     }
 }
 
+/// Rung from OUTSIDE the connection's lock when the route is known to be dead — the phone
+/// was asleep for an hour, the person asked for a fresh one. Whoever holds the connection
+/// then (a heartbeat, a question waiting for its answer) stops waiting on the old socket
+/// at once, connects afresh and sends the same bytes again.
+///
+/// Without it the one who knew the route was dead stood in line behind the one who did
+/// not: back after a weekend, a heartbeat got to the connection first and listened to the
+/// dead socket for its seventy seconds, twice, while "Reconnecting to the mixnet" counted
+/// up over a rebuild that had not begun (2026-11-30, on the iPhone).
+#[derive(Default)]
+pub struct Stale {
+    flag: std::sync::atomic::AtomicBool,
+    wake: tokio::sync::Notify,
+}
+
+impl Stale {
+    pub fn mark(&self) {
+        self.flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.wake.notify_waiters();
+    }
+
+    fn take(&self) -> bool {
+        self.flag.swap(false, std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// `work`, unless the route is called stale before it is done (`None`).
+async fn unless_stale<T>(stale: &Stale, work: impl Future<Output = T>) -> Option<T> {
+    let woken = stale.wake.notified();
+    tokio::pin!(woken);
+    // Listening before the flag is looked at, so a mark between the two is not missed.
+    woken.as_mut().enable();
+    if stale.take() {
+        return None;
+    }
+    tokio::select! {
+        done = work => Some(done),
+        _ = &mut woken => {
+            stale.take();
+            None
+        }
+    }
+}
+
 /// After a pause this long (the app in the background, the laptop asleep), the mixnet
 /// client is not trusted to be alive: its gateway socket usually is not, and the first
 /// request would hang until its timeout.
@@ -192,11 +236,18 @@ pub struct Connection {
     session: Option<Session>,
     paused_at: Option<Instant>,
     steps: Option<Steps>,
+    stale: std::sync::Arc<Stale>,
 }
 
 impl Connection {
     pub fn new(connector: Box<dyn Connector>, policy: Policy) -> Connection {
-        Connection { connector, policy, transport: None, session: None, paused_at: None, steps: None }
+        Connection { connector, policy, transport: None, session: None, paused_at: None, steps: None, stale: Default::default() }
+    }
+
+    /// Listen to a [`Stale`] somebody else holds, so the route can be called dead without
+    /// waiting for this connection to be free.
+    pub fn watch(&mut self, stale: std::sync::Arc<Stale>) {
+        self.stale = stale;
     }
 
     /// Follow the steps of a connection as they happen (see [`Steps`]).
@@ -237,6 +288,16 @@ impl Connection {
         self.transport.is_some()
     }
 
+    /// Whether the transport we have still brings an answer back within `within`: one
+    /// small exchange (the enclave's proof, asked for and not kept — it needs no account
+    /// and changes nothing). For the return from a short pause, where the socket may or
+    /// may not have survived and a question should not be the one to find out.
+    pub async fn answers(&mut self, within: Duration) -> bool {
+        let Some(t) = self.transport.as_mut() else { return false };
+        let nonce: [u8; 32] = rand::random();
+        matches!(tokio::time::timeout(within, t.roundtrip(&attest_request(&nonce))).await, Ok(Ok(_)))
+    }
+
     /// Connect and attest now (the app does this at start, so the first question is quick).
     ///
     /// The enclave has more than one door, and a door that does not answer is a gateway
@@ -244,10 +305,17 @@ impl Connection {
     /// next is tried; the proof is what decides whether we arrived somewhere real.
     pub async fn ready(&mut self) -> Result<(), String> {
         let mut last = String::new();
-        for _ in 0..DOORS_TRIED {
+        let stale = self.stale.clone();
+        let mut tried = 0;
+        while tried < DOORS_TRIED {
+            if stale.take() {
+                self.transport = None;
+            }
             if self.transport.is_none() {
                 let t0 = Instant::now();
-                self.transport = Some(self.connector.connect().await?);
+                // Called stale while connecting: that connect began before the pause too.
+                let Some(made) = unless_stale(&stale, self.connector.connect()).await else { continue };
+                self.transport = Some(made?);
                 log::info!("[enclave] connected in {} ms", t0.elapsed().as_millis());
             }
             if self.session.is_some() {
@@ -257,7 +325,12 @@ impl Connection {
             self.step("proof");
             let nonce: [u8; 32] = rand::random();
             let t = self.transport.as_mut().ok_or("no transport")?;
-            match t.roundtrip(&attest_request(&nonce)).await {
+            let Some(answer) = unless_stale(&stale, t.roundtrip(&attest_request(&nonce))).await else {
+                self.transport = None;
+                continue;
+            };
+            tried += 1;
+            match answer {
                 Ok(reply) => {
                     let reached = t.reached_at();
                     self.session = Some(Session::from_attestation(&reply, &nonce, &self.policy, reached.as_deref())?);
@@ -356,12 +429,25 @@ impl Connection {
     async fn send(&mut self, bytes: &[u8]) -> Result<Vec<u8>, String> {
         let mut last = "no connection".to_string();
         // Twice down the connection we have; only then is the connection itself the suspect.
-        for attempt in 0..3 {
+        // A route called stale meanwhile (`Stale`) is not an attempt: the wait is given up,
+        // a fresh one is built and the same bytes go down that.
+        let stale = self.stale.clone();
+        let mut attempt = 0;
+        while attempt < 3 {
+            if stale.take() {
+                self.transport = None;
+            }
             if self.transport.is_none() {
-                self.transport = Some(self.connector.connect().await?);
+                let Some(made) = unless_stale(&stale, self.connector.connect()).await else { continue };
+                self.transport = Some(made?);
             }
             let t = self.transport.as_mut().ok_or("no transport")?;
-            match t.roundtrip(bytes).await {
+            let Some(answer) = unless_stale(&stale, t.roundtrip(bytes)).await else {
+                log::info!("[enclave] the route was called stale while an answer was awaited — a fresh one, the same bytes");
+                self.transport = None;
+                continue;
+            };
+            match answer {
                 Ok(reply) => return Ok(reply),
                 Err(e) => {
                     last = e;
@@ -370,6 +456,7 @@ impl Connection {
                     }
                 }
             }
+            attempt += 1;
         }
         Err(last)
     }
@@ -466,6 +553,105 @@ mod tests {
         let b = c.call(&a, "balance", &json!({})).await.unwrap();
         assert_eq!(b["balance"]["total"].as_u64().unwrap(), 100_000);
         assert_eq!(connects.load(Ordering::SeqCst), 1001, "the main transport served the account's call");
+    }
+
+    /// A connector whose transports go dead on command: a roundtrip on a dead one never
+    /// comes back, the way a socket iOS froze over the weekend does not.
+    struct Freezing {
+        inner: LocalConnector,
+        dead_up_to: Arc<AtomicUsize>,
+    }
+    struct Frozen {
+        inner: Box<dyn Transport>,
+        nth: usize,
+        dead_up_to: Arc<AtomicUsize>,
+    }
+    impl Transport for Frozen {
+        fn roundtrip<'a>(&'a mut self, m: &'a [u8]) -> BoxFuture<'a, Result<Vec<u8>, String>> {
+            Box::pin(async move {
+                if self.nth <= self.dead_up_to.load(Ordering::SeqCst) {
+                    std::future::pending::<()>().await;
+                }
+                self.inner.roundtrip(m).await
+            })
+        }
+        fn reached_at(&self) -> Option<String> {
+            None
+        }
+    }
+    impl Connector for Freezing {
+        fn connect(&self) -> BoxFuture<'_, Result<Box<dyn Transport>, String>> {
+            Box::pin(async move {
+                let inner = self.inner.connect().await?;
+                Ok(Box::new(Frozen { inner, nth: self.inner.connects.load(Ordering::SeqCst), dead_up_to: self.dead_up_to.clone() }) as Box<dyn Transport>)
+            })
+        }
+    }
+
+    /// Back after a long pause while a call is waiting on the old socket: the route is
+    /// called stale from outside, and the call lets go, connects afresh and is answered —
+    /// it does not sit out its timeouts with everyone else in line behind it.
+    #[tokio::test]
+    async fn a_route_called_stale_frees_the_call_that_waits_on_it() {
+        let to = Arc::new(Mutex::new(enclave()));
+        let connects = Arc::new(AtomicUsize::new(0));
+        let dead = Arc::new(AtomicUsize::new(0));
+        let inner = LocalConnector { to: to.clone(), fail_next: Arc::new(AtomicUsize::new(0)), connects: connects.clone() };
+        let mut c = Connection::new(Box::new(Freezing { inner, dead_up_to: dead.clone() }), policy());
+        let stale = Arc::new(Stale::default());
+        c.watch(stale.clone());
+        let a = tokumai_core::account::from_mnemonic(PHRASE).unwrap();
+        c.call(&a, "dev.credit", &json!({ "toku": 100_000 })).await.unwrap();
+        assert_eq!(connects.load(Ordering::SeqCst), 1);
+
+        // The first transport is dead now, and a call is already waiting on it.
+        dead.store(1, Ordering::SeqCst);
+        let marker = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            stale.mark();
+        });
+        let b = tokio::time::timeout(Duration::from_secs(5), c.call(&a, "balance", &json!({}))).await.expect("the call must not wait on the dead socket").unwrap();
+        marker.await.unwrap();
+        assert_eq!(b["balance"]["total"].as_u64().unwrap(), 100_000);
+        assert_eq!(connects.load(Ordering::SeqCst), 2, "one fresh transport, built by the call that was waiting");
+        assert!(c.session().is_some(), "the enclave is the same one: no new proof needed");
+    }
+
+    /// The ping after a short pause: a live transport answers it, a frozen one does not,
+    /// and neither costs the session.
+    #[tokio::test]
+    async fn a_ping_tells_a_live_transport_from_a_frozen_one() {
+        let to = Arc::new(Mutex::new(enclave()));
+        let connects = Arc::new(AtomicUsize::new(0));
+        let dead = Arc::new(AtomicUsize::new(0));
+        let inner = LocalConnector { to: to.clone(), fail_next: Arc::new(AtomicUsize::new(0)), connects: connects.clone() };
+        let mut c = Connection::new(Box::new(Freezing { inner, dead_up_to: dead.clone() }), policy());
+        assert!(!c.answers(Duration::from_millis(200)).await, "no transport, no answer");
+        c.ready().await.unwrap();
+        assert!(c.answers(Duration::from_secs(5)).await);
+        dead.store(1, Ordering::SeqCst);
+        assert!(!c.answers(Duration::from_millis(200)).await);
+        assert!(c.session().is_some());
+        assert_eq!(connects.load(Ordering::SeqCst), 1, "asking is not rebuilding");
+    }
+
+    /// Called stale while nobody is using the connection: the next `ready` replaces the
+    /// transport instead of calling the old one alive.
+    #[tokio::test]
+    async fn a_route_called_stale_is_replaced_before_it_is_used_again() {
+        let to = Arc::new(Mutex::new(enclave()));
+        let connects = Arc::new(AtomicUsize::new(0));
+        let mut c = Connection::new(Box::new(LocalConnector { to: to.clone(), fail_next: Arc::new(AtomicUsize::new(0)), connects: connects.clone() }), policy());
+        let stale = Arc::new(Stale::default());
+        c.watch(stale.clone());
+        c.ready().await.unwrap();
+        c.ready().await.unwrap();
+        assert_eq!(connects.load(Ordering::SeqCst), 1);
+        stale.mark();
+        c.ready().await.unwrap();
+        assert_eq!(connects.load(Ordering::SeqCst), 2);
+        c.ready().await.unwrap();
+        assert_eq!(connects.load(Ordering::SeqCst), 2, "said once, replaced once");
     }
 
     fn policy() -> Policy {

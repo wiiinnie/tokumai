@@ -415,6 +415,9 @@ impl Enclave {
                 let a = self.iap_verify(account, body, now);
                 self.durably(a).await
             }
+            // Card plans as notes: opened and claimed by a secret of the phrase, under a
+            // throwaway envelope — the account is not used (`cards`).
+            op if op.starts_with("card.") => self.card_dispatch(op, body, now).await,
             // The blind notes: minting is not for this account (the key is thrown away);
             // redeeming is.
             "note.mint" => {
